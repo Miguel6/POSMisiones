@@ -1,0 +1,64 @@
+<div class="login">
+  <section class="brand">
+    <div class="store">
+      <div class="logo" aria-hidden="true">{{ store.logoLetter }}</div>
+      <div class="store-name">{{ store.name }}</div>
+    </div>
+    <div>
+      <div class="tagline">{{ store.tagline }}</div>
+      <div class="date-line">{{ dateLine() }}</div>
+    </div>
+    <div class="stripes" aria-hidden="true">
+      <span style="background: var(--grapefruit)"></span>
+      <span style="background: var(--sunflower)"></span>
+      <span style="background: var(--grass)"></span>
+      <span style="background: var(--aqua)"></span>
+      <span style="background: var(--lavander)"></span>
+      <span style="background: var(--pink-rose)"></span>
+    </div>
+  </section>
+
+  <main class="form">
+    <div>
+      <h1>¿Quién atiende?</h1>
+      <p class="hint">Elegí tu usuario e ingresá tu PIN de {{ pinLength }} números</p>
+    </div>
+
+    <app-user-picker
+      [users]="users()"
+      [selectedId]="userId()"
+      (selectedIdChange)="selectUser($event)"
+    />
+
+    <div class="row">
+      <app-pin-pad
+        [length]="pinLength"
+        [error]="!!error()"
+        [pin]="pin()"
+        (pinChange)="onPinChange($event)"
+        (confirm)="submit()"
+      />
+
+      <div class="side">
+        <app-segmented-control label="Caja" [options]="registerOptions" [(value)]="register" />
+        <app-segmented-control label="Turno" [options]="shiftOptions" [(value)]="shift" />
+
+        @if (error(); as message) {
+          <div class="notice error" role="alert">{{ message }}</div>
+        } @else if (!sync.online()) {
+          <div class="notice offline" role="status">
+            Estás sin internet: podés ingresar igual, el PIN se valida en esta PC.
+          </div>
+        } @else {
+          <div class="notice offline">
+            Si no hay internet podés ingresar igual: el PIN se valida en esta PC.
+          </div>
+        }
+
+        <button type="button" class="submit" [disabled]="!canSubmit()" (click)="submit()">
+          {{ submitting() ? 'Ingresando…' : 'Ingresar' }}
+        </button>
+      </div>
+    </div>
+  </main>
+</div>
