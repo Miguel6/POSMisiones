@@ -1,0 +1,154 @@
+# CLAUDE.md — POS Maxikiosco y Librería
+
+Contexto del proyecto para Claude Code. Leelo antes de cada tarea.
+
+## Qué es
+
+App de punto de venta (POS) para un **maxikiosco con librería** en El Palomar, Buenos Aires (Argentina).
+Local chico: 1–2 cajas, dueño + 2 empleados. Se usa con **lector de código de barras + teclado** en la PC de caja,
+y el dueño consulta desde el **celular**.
+
+Vende golosinas, bebidas, cigarrillos, almacén y librería (útiles sueltos y en pack), más **servicios**:
+fotocopias, impresiones, anillados, plastificados. Pico de ventas en temporada escolar (feb–mar) con **listas escolares**.
+
+### Prioridades de producto (en orden)
+1. **Velocidad en el mostrador**: pocos clics, todo usable con teclado, números grandes.
+2. **Precios al día**: inflación → aumentos masivos por proveedor/categoría/marca son críticos.
+3. **Funcionar sin internet** (PWA offline) y sincronizar después.
+4. **No perder plata**: arqueo de caja, stock como libro de movimientos, fiado controlado.
+
+## Stack
+
+- **Frontend:** Angular 18+ (standalone components + signals), **PrimeNG** (preset Aura), PWA (`@angular/pwa`), **Dexie.js** (IndexedDB).
+- **Backend:** ASP.NET Core (.NET 8/9) Web API, **monolito modular**, EF Core.
+- **DB:** SQL Server (Azure SQL Serverless en prod, LocalDB/Express en dev).
+- **Jobs:** Hangfire o Azure Function (facturación ARCA, aumentos programados, backups).
+- **Auth:** ASP.NET Identity + JWT. Roles: `Dueño`, `Cajero`.
+- **Deploy:** Azure App Service (API) + Azure Static Web Apps (front). CI/CD con Azure DevOps Pipelines.
+- **Impresión:** v1 `window.print()` con CSS 80 mm; v2 Worker Service .NET local (`localhost:5050`) para ESC/POS y cajón.
+
+## Estructura de la solución
+
+```
+/backend
+  Kiosco.sln
+  Kiosco.Api            → Controllers / Minimal APIs, auth, Swagger
+  Kiosco.Application    → Casos de uso, DTOs, validaciones (FluentValidation), carpetas por módulo
+  Kiosco.Domain         → Entidades y reglas de negocio
+  Kiosco.Infrastructure → EF Core, SQL, integración ARCA, jobs
+  Kiosco.Tests
+/frontend
+  src/app/
+    core/        → auth, interceptors (JWT), sync.service, db (Dexie), hotkey.service
+    shared/      → componentes UI genéricos, pipes (money)
+    features/
+      caja/  cobro/  productos/  precios/  stock/
+      cierre-caja/  clientes/  listas-escolares/  dashboard/  login/
+```
+
+Módulos del backend: **Catálogo, Precios, Stock, Ventas, Caja, Compras, Clientes, Facturación, Reportes**.
+
+## Reglas de dominio (NO romper)
+
+- **Stock = kardex.** Cada venta, compra, ajuste, rotura o vencimiento es un `MovimientoStock`.
+  El stock actual es la suma de movimientos (se puede cachear en una columna, pero el movimiento es la fuente de verdad).
+- **Ventas inmutables.** Nunca se editan ni se borran: se anulan con una operación inversa.
+- **IDs GUID generados en el cliente** para ventas → idempotencia en la sincronización offline
+  (si llega dos veces, la API responde "ya existe" y no duplica).
+- **Precio = costo × (1 + margen)**, con redondeo configurable ($10 / $50 / $100). Todo cambio queda en `PreciosHistorial`.
+- **Una venta puede tener varios pagos** (`VentaPagos`): efectivo, débito, crédito, QR Mercado Pago, transferencia, fiado.
+- **Facturación ARCA desacoplada:** la venta se registra al instante; un job emite la factura con reintentos.
+  Integrar vía un servicio intermediario con API REST, no directo a los WS SOAP.
+- **Fiado (cuenta corriente)** con límite por cliente; los pagos parciales son movimientos.
+- **Caja:** apertura con fondo inicial, ingresos/egresos, cierre con arqueo por denominación. La diferencia exige motivo si supera un umbral.
+- **Permisos:** el cajero no cambia precios, no anula ventas, no borra nada.
+- **Servicios** (fotocopias, anillado) son productos sin stock.
+
+## Tablas principales
+
+`Productos`, `Variantes`, `Categorias`, `Proveedores`, `PreciosHistorial`, `MovimientosStock`,
+`Ventas`, `VentaItems`, `VentaPagos`, `Cajas`, `TurnosCaja`, `MovimientosCaja`,
+`Clientes`, `CuentaCorriente`, `Compras`, `CompraItems`, `Facturas`, `ListasEscolares`, `ListaEscolarItems`, `Usuarios`.
+
+## Flujo offline de una venta
+
+1. Se guarda en IndexedDB con estado `pendiente`.
+2. `SyncService` la envía a la API cuando hay conexión.
+3. La API responde OK o "ya existe" → se marca `sincronizada`.
+4. Cada X minutos se baja el catálogo actualizado (precios y stock).
+La UI siempre muestra el estado de conexión y la cantidad de ventas pendientes.
+
+## Diseño de UI
+
+**Mockups de todas las pantallas:** https://claude.ai/artifact/EH54M3KdQN2Re8rSRkmHms
+(Caja, Caja vacía/offline, Cobro, Cobro con error, Productos, Aumento masivo, Cierre de caja,
+Apertura de caja, Stock, Clientes/fiado, Listas escolares, Login, Dashboard móvil).
+Si una pantalla no está clara, pedile al usuario una captura del canvas.
+
+### Paleta (Flat UI)
+| Token | Claro | Oscuro | Uso |
+|---|---|---|---|
+| grapefruit | `#ED5565` | `#DA4453` | errores, rechazos |
+| bittersweet | `#FC6E51` | `#E9573F` | fiado |
+| sunflower | `#FFCE54` | `#F6BB42` | servicios, advertencias, offline, **vuelto** |
+| grass | `#A0D468` | `#8CC152` | cobrar, confirmar, en línea, efectivo |
+| mint | `#48CFAD` | `#37BC9B` | transferencia |
+| aqua | `#4FC1E9` | `#3BAFDA` | bebidas, QR |
+| blue-jeans | `#5D9CEC` | `#4A89DC` | primario, foco, débito |
+| lavander | `#AC92EC` | `#967ADC` | librería, crédito |
+| pink-rose | `#EC87C0` | `#D770AD` | golosinas |
+| light-gray | `#F5F7FA` | `#E6E9ED` | fondos |
+| medium-gray | `#CCD1D9` | `#AAB2BD` | bordes |
+| dark-gray | `#656D78` | `#434A54` | texto secundario, header, cigarrillos |
+
+Texto principal `#2B3038`. Tonos derivados para texto chico sobre blanco: azul `#2F6DB8`, rojo `#8A1C28`,
+verde `#2E5A0C`, ámbar `#5C4300`, violeta `#4E3594`.
+
+**Contraste:** sobre grass, sunflower, aqua y blue-jeans claro va **texto oscuro**, no blanco.
+Para texto blanco usar grapefruit, `#2F6DB8` o dark-gray. Definir todo como variables CSS en el tema de PrimeNG.
+
+### Tipografía y formato
+- Fuente **Inter**, con `font-variant-numeric: tabular-nums` en importes.
+- Moneda: `$ 1.234,50` (locale `es-AR`). Textos en español rioplatense.
+- Caja diseñada para 1366×768 mínimo; dashboard del dueño mobile-first (390 px).
+
+### Atajos de teclado
+| Pantalla | Teclas |
+|---|---|
+| Caja | F1 cobrar · F2 buscar · F3 cantidad · F4 descuento · F6 cliente/fiado · F8 quitar ítem · F9 en espera · F10 ingreso/egreso · F12 lista escolar · Esc cancelar · Alt+1..9 venta rápida |
+| Cobro | F1 efectivo · F2 débito · F3 crédito · F4 QR · F5 transferencia · F6 fiado · Enter confirmar · Esc volver |
+| Productos | F7 nuevo · Ctrl+S guardar |
+| Lector | `2*código` = cantidad 2; el input de código está **siempre enfocado** |
+
+Centralizar en un `HotkeyService`; nada de listeners globales sueltos por componente.
+
+## Componentes Angular reutilizables
+
+- **Layout/estado:** `AppShellComponent`, `ConnectionStatusComponent`, `OfflineBannerComponent`, `ShortcutBarComponent` + directiva `appHotkey`.
+- **Venta:** `BarcodeInputComponent`, `CartTableComponent`, `CartRowComponent`, `QuantityStepperComponent`, `TotalDisplayComponent`,
+  `QuickSaleGridComponent`, `QuickSaleTileComponent`, `PaymentMethodPickerComponent`, `PaymentLineComponent`,
+  `CashTenderComponent`, `ReceiptTypeSelectorComponent`, `CustomerSelectorComponent`.
+- **Genéricos:** `MoneyPipe`, `MoneyInputComponent` (`p-inputNumber` es-AR), `StatusBadgeComponent` (ok/warning/danger/info/neutral),
+  `KpiCardComponent`, `AlertGroupComponent`, `MovementLedgerComponent` (kardex y cuenta corriente),
+  `SegmentedControlComponent`, `FilterBarComponent`, `EmptyStateComponent`, `ToastAlertComponent`.
+- **Por pantalla:** `ProductFormComponent`, `PriceCalculatorComponent`, `BulkPriceWizardComponent`, `PricePreviewTableComponent`,
+  `CashCountComponent`, `CreditLimitBarComponent`, `SchoolListItemComponent`, `PinPadComponent`, `UserPickerComponent`.
+
+## Orden de construcción (roadmap)
+
+1. Productos + precios con aumento masivo
+2. Caja online (venta, múltiples medios de pago)
+3. Apertura y cierre de caja
+4. Modo offline (PWA + Dexie + sync)
+5. Impresión de tickets
+6. Fiado, compras, listas escolares, reportes
+7. Facturación electrónica ARCA
+
+## Convenciones
+
+- C#: nullable habilitado, async en todo I/O, DTOs separados de entidades, validación con FluentValidation.
+- Montos en `decimal(18,2)`, nunca `float`/`double`. En TypeScript, manejar montos en centavos (enteros) o con una lib decimal.
+- Fechas en UTC en la base; mostrar en `America/Argentina/Buenos_Aires`.
+- Migraciones EF Core versionadas; nunca editar una migración ya aplicada.
+- Tests de dominio para: cálculo de precio y redondeo, arqueo, saldo de kardex, saldo de cuenta corriente, idempotencia de ventas.
+- Commits chicos y descriptivos; PRs revisables.
