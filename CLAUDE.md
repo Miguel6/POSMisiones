@@ -42,8 +42,9 @@ fotocopias, impresiones, anillados, plastificados. Pico de ventas en temporada e
     core/        → auth, interceptors (JWT), sync.service, db (Dexie), hotkey.service
     shared/      → componentes UI genéricos, pipes (money)
     features/
-      caja/  cobro/  productos/  precios/  stock/
-      cierre-caja/  clientes/  listas-escolares/  dashboard/  login/
+      register/ (caja)  checkout/ (cobro)  products/  pricing/  inventory/ (stock)
+      cash-closing/ (cierre de caja)  customers/  school-lists/  dashboard/  login/
+      → nombres de features, carpetas y rutas en inglés; textos de UI en español
 ```
 
 Módulos del backend: **Catálogo, Precios, Stock, Ventas, Caja, Compras, Clientes, Facturación, Reportes**.

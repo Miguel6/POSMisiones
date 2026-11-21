@@ -1,0 +1,55 @@
+@use '@fontsource-variable/inter';
+@use 'primeicons/primeicons.css';
+
+/* Paleta Flat UI (ver CLAUDE.md). Base = claro, -dark = oscuro. */
+:root {
+  --grapefruit: #ed5565;
+  --grapefruit-dark: #da4453;
+  --bittersweet: #fc6e51;
+  --bittersweet-dark: #e9573f;
+  --sunflower: #ffce54;
+  --sunflower-dark: #f6bb42;
+  --grass: #a0d468;
+  --grass-dark: #8cc152;
+  --mint: #48cfad;
+  --mint-dark: #37bc9b;
+  --aqua: #4fc1e9;
+  --aqua-dark: #3bafda;
+  --blue-jeans: #5d9cec;
+  --blue-jeans-dark: #4a89dc;
+  --lavander: #ac92ec;
+  --lavander-dark: #967adc;
+  --pink-rose: #ec87c0;
+  --pink-rose-dark: #d770ad;
+  --light-gray: #f5f7fa;
+  --light-gray-dark: #e6e9ed;
+  --medium-gray: #ccd1d9;
+  --medium-gray-dark: #aab2bd;
+  --dark-gray: #656d78;
+  --dark-gray-dark: #434a54;
+
+  --text: #2b3038;
+  --text-blue: #2f6db8;
+  --text-red: #8a1c28;
+  --text-green: #2e5a0c;
+  --text-amber: #5c4300;
+  --text-violet: #4e3594;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--light-gray);
+}
+
+/* Importes: siempre cifras tabulares */
+.money,
+.num {
+  font-variant-numeric: tabular-nums;
+}
