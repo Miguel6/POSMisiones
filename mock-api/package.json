@@ -1,0 +1,14 @@
+{
+  "name": "kiosco-mock-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API falsa para desarrollo local del frontend. Imita los endpoints de Kiosco.Api.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --watch-path=./src --watch-path=./data src/server.js",
+    "start:slow": "MOCK_DELAY=1500 node --watch-path=./src --watch-path=./data src/server.js"
+  }
+}

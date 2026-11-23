@@ -11,7 +11,7 @@ import { Router } from '@angular/router';
 
 import { Shift } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
-import { STORE_CONFIG } from '../../core/config/store.config';
+import { StoreService } from '../../core/config/store.service';
 import { HotkeyService } from '../../core/services/hotkey.service';
 import { SyncService } from '../../core/services/sync.service';
 import {
@@ -36,23 +36,24 @@ export class LoginPage {
   private readonly hotkeys = inject(HotkeyService);
   protected readonly sync = inject(SyncService);
 
-  protected readonly store = STORE_CONFIG;
+  private readonly storeService = inject(StoreService);
+
+  protected readonly store = this.storeService.info;
   protected readonly pinLength = PIN_LENGTH;
   protected readonly users = this.auth.users;
+  protected readonly usersError = this.auth.usersError;
 
-  protected readonly registerOptions: SegmentOption<number>[] = this.auth.registers.map((n) => ({
-    value: n,
-    label: `Caja ${n}`,
-  }));
-  protected readonly shiftOptions: SegmentOption<Shift>[] = [
-    { value: 'morning', label: 'Mañana' },
-    { value: 'afternoon', label: 'Tarde' },
-  ];
+  protected readonly registerOptions = computed<SegmentOption<number>[]>(() =>
+    this.store().registers.map((n) => ({ value: n, label: `Caja ${n}` })),
+  );
+  protected readonly shiftOptions = computed<SegmentOption<Shift>[]>(() =>
+    this.store().shifts.map(({ value, label }) => ({ value, label })),
+  );
 
-  protected readonly userId = signal<string | null>(this.users()[0]?.id ?? null);
+  protected readonly userId = signal<string | null>(null);
   protected readonly pin = signal('');
-  protected readonly register = signal(this.registerOptions[0].value);
-  protected readonly shift = signal<Shift>(this.currentShift());
+  protected readonly register = signal(this.store().registers[0] ?? 1);
+  protected readonly shift = signal<Shift>(this.storeService.currentShift());
   protected readonly error = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly now = signal(new Date());
@@ -63,7 +64,7 @@ export class LoginPage {
 
   protected readonly dateLine = computed(() => {
     const d = this.now();
-    const tz = STORE_CONFIG.timeZone;
+    const { timeZone: tz, location } = this.store();
     const weekday = d.toLocaleDateString('es-AR', { weekday: 'long', timeZone: tz });
     const date = d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', timeZone: tz });
     const time = d.toLocaleTimeString('es-AR', {
@@ -72,7 +73,7 @@ export class LoginPage {
       hour12: false,
       timeZone: tz,
     });
-    return `${STORE_CONFIG.location} · ${weekday} ${date} · ${time}`;
+    return [location, `${weekday} ${date}`, time].filter(Boolean).join(' · ');
   });
 
   private readonly pinPad = viewChild.required(PinPadComponent);
@@ -88,6 +89,13 @@ export class LoginPage {
     }
     this.hotkeys.register('Backspace', () => this.pinPad().backspace(), destroyRef);
     this.hotkeys.register('Enter', () => this.submit(), destroyRef);
+
+    this.loadUsers();
+  }
+
+  protected async loadUsers(): Promise<void> {
+    await this.auth.loadUsers();
+    if (!this.userId()) this.userId.set(this.users()[0]?.id ?? null);
   }
 
   protected selectUser(id: string | null): void {
@@ -104,19 +112,23 @@ export class LoginPage {
     if (!this.canSubmit()) return;
     this.submitting.set(true);
     try {
-      const ok = await this.auth.login({
+      const result = await this.auth.login({
         userId: this.userId()!,
         pin: this.pin(),
         register: this.register(),
         shift: this.shift(),
       });
-      if (ok) {
+      if (result === 'ok') {
         // TODO: ir a apertura de caja cuando exista la pantalla.
         await this.router.navigateByUrl('/register');
-      } else {
-        this.error.set('PIN incorrecto. Probá de nuevo.');
-        this.pin.set('');
+        return;
       }
+      this.error.set(
+        result === 'invalid-pin'
+          ? 'PIN incorrecto. Probá de nuevo.'
+          : 'No se pudo conectar con el servidor. Probá de nuevo.',
+      );
+      this.pin.set('');
     } finally {
       this.submitting.set(false);
     }
@@ -130,16 +142,5 @@ export class LoginPage {
   private clearPin(): void {
     this.pin.set('');
     this.error.set(null);
-  }
-
-  private currentShift(): Shift {
-    const hour = Number(
-      new Date().toLocaleString('en-US', {
-        hour: 'numeric',
-        hour12: false,
-        timeZone: STORE_CONFIG.timeZone,
-      }),
-    );
-    return hour < 14 ? 'morning' : 'afternoon';
   }
 }

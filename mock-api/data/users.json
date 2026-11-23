@@ -1,0 +1,5 @@
+[
+  { "id": "u-lucia", "name": "Lucía", "role": "Cajero", "pin": "1234", "active": true },
+  { "id": "u-tomas", "name": "Tomás", "role": "Cajero", "pin": "2345", "active": true },
+  { "id": "u-owner", "name": "Dueño", "role": "Dueño", "pin": "9999", "active": true }
+]

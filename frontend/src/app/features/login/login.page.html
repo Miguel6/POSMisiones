@@ -1,11 +1,11 @@
 <div class="login">
   <section class="brand">
     <div class="store">
-      <div class="logo" aria-hidden="true">{{ store.logoLetter }}</div>
-      <div class="store-name">{{ store.name }}</div>
+      <div class="logo" aria-hidden="true">{{ store().logoLetter }}</div>
+      <div class="store-name">{{ store().name }}</div>
     </div>
     <div>
-      <div class="tagline">{{ store.tagline }}</div>
+      <div class="tagline">{{ store().tagline }}</div>
       <div class="date-line">{{ dateLine() }}</div>
     </div>
     <div class="stripes" aria-hidden="true">
@@ -24,11 +24,18 @@
       <p class="hint">Elegí tu usuario e ingresá tu PIN de {{ pinLength }} números</p>
     </div>
 
-    <app-user-picker
-      [users]="users()"
-      [selectedId]="userId()"
-      (selectedIdChange)="selectUser($event)"
-    />
+    @if (usersError()) {
+      <div class="notice error" role="alert">
+        No se pudieron cargar los usuarios.
+        <button type="button" class="link" (click)="loadUsers()">Reintentar</button>
+      </div>
+    } @else {
+      <app-user-picker
+        [users]="users()"
+        [selectedId]="userId()"
+        (selectedIdChange)="selectUser($event)"
+      />
+    }
 
     <div class="row">
       <app-pin-pad
@@ -40,8 +47,8 @@
       />
 
       <div class="side">
-        <app-segmented-control label="Caja" [options]="registerOptions" [(value)]="register" />
-        <app-segmented-control label="Turno" [options]="shiftOptions" [(value)]="shift" />
+        <app-segmented-control label="Caja" [options]="registerOptions()" [(value)]="register" />
+        <app-segmented-control label="Turno" [options]="shiftOptions()" [(value)]="shift" />
 
         @if (error(); as message) {
           <div class="notice error" role="alert">{{ message }}</div>

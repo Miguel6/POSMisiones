@@ -1,0 +1,13 @@
+{
+  "name": "[NOMBRE DEL LOCAL]",
+  "logoLetter": "K",
+  "tagline": "Kiosco y librería",
+  "location": "El Palomar",
+  "timeZone": "America/Argentina/Buenos_Aires",
+  "registers": [1, 2],
+  "shifts": [
+    { "value": "morning", "label": "Mañana", "startHour": 6 },
+    { "value": "afternoon", "label": "Tarde", "startHour": 14 },
+    { "value": "night", "label": "Noche", "startHour": 20 }
+  ]
+}

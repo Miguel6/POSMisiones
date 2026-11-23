@@ -45,7 +45,10 @@ fotocopias, impresiones, anillados, plastificados. Pico de ventas en temporada e
       register/ (caja)  checkout/ (cobro)  products/  pricing/  inventory/ (stock)
       cash-closing/ (cierre de caja)  customers/  school-lists/  dashboard/  login/
       → nombres de features, carpetas y rutas en inglés; textos de UI en español
+/mock-api       → API falsa en Node (sin dependencias) para desarrollar el front sin el backend.
+                  Mismas rutas que Kiosco.Api; datos en mock-api/data/*.json. El front llega vía proxy (/api).
 ```
+Nada de datos hardcodeados en el frontend: si falta un endpoint, agregarlo al mock-api.
 
 Módulos del backend: **Catálogo, Precios, Stock, Ventas, Caja, Compras, Clientes, Facturación, Reportes**.
 
