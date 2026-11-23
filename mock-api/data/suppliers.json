@@ -1,0 +1,7 @@
+[
+  { "id": "sup-coca", "name": "Coca-Cola FEMSA" },
+  { "id": "sup-norte", "name": "Distribuidora Norte" },
+  { "id": "sup-sur", "name": "Mayorista Sur" },
+  { "id": "sup-massalin", "name": "Massalin" },
+  { "id": "sup-arcor", "name": "Arcor" }
+]

@@ -1,0 +1,60 @@
+<div class="scroller" [attr.aria-busy]="loading()">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Producto</th>
+        <th scope="col">Categoría</th>
+        <th scope="col">Proveedor</th>
+        <th scope="col" class="num">Costo</th>
+        <th scope="col" class="num">Margen</th>
+        <th scope="col" class="num">Precio</th>
+        <th scope="col" class="num">Stock</th>
+      </tr>
+    </thead>
+    <tbody [class.loading]="loading()">
+      @for (p of products(); track p.id) {
+        @let category = categoryById().get(p.categoryId);
+        @let badge = stockBadge(p);
+        <tr [class.selected]="p.id === selectedId()">
+          <td class="product">
+            <!-- El botón cubre toda la fila (ver ::after): clic o Enter en cualquier parte la selecciona. -->
+            <button
+              type="button"
+              class="row-button"
+              [attr.aria-pressed]="p.id === selectedId()"
+              (click)="productSelect.emit(p)"
+            >
+              {{ p.name }}
+            </button>
+            <div class="sub">{{ subtitle(p) }}</div>
+          </td>
+          <td>
+            <span class="category">
+              <span
+                class="dot"
+                aria-hidden="true"
+                [style.background]="'var(--' + (category?.color ?? 'medium-gray') + '-dark)'"
+              ></span>
+              {{ category?.name ?? '—' }}
+            </span>
+          </td>
+          <td class="muted">{{ (p.supplierId && supplierById().get(p.supplierId)) || '—' }}</td>
+          <td class="num muted">{{ p.costCents | money: true }}</td>
+          <td class="num muted">{{ p.marginPct }} %</td>
+          <td class="num price">{{ p.priceCents | money: true }}</td>
+          <td class="num"><app-status-badge [tone]="badge.tone">{{ badge.text }}</app-status-badge></td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="empty">
+            @if (loading()) {
+              Cargando productos…
+            } @else {
+              No hay productos que coincidan con la búsqueda.
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,8 @@
+[
+  { "id": "cat-bebidas", "name": "Bebidas", "color": "aqua", "roundTo": 50 },
+  { "id": "cat-golosinas", "name": "Golosinas", "color": "pink-rose", "roundTo": 50 },
+  { "id": "cat-libreria", "name": "Librería", "color": "lavander", "roundTo": 50 },
+  { "id": "cat-cigarrillos", "name": "Cigarrillos", "color": "dark-gray", "roundTo": 10 },
+  { "id": "cat-almacen", "name": "Almacén", "color": "mint", "roundTo": 50 },
+  { "id": "cat-servicios", "name": "Servicios", "color": "sunflower", "roundTo": 10 }
+]

@@ -1,0 +1,202 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="head">
+    <h2>{{ isNew() ? 'Nuevo producto' : 'Editar producto' }}</h2>
+    @if (category(); as cat) {
+      <span class="cat-badge" [style.--cat]="'var(--' + cat.color + ')'">{{ cat.name }}</span>
+    }
+  </div>
+
+  <label class="field">
+    Nombre
+    <input #nameInput type="text" formControlName="name" autocomplete="off" [class.invalid]="invalid('name')" />
+    @if (invalid('name')) {
+      <span class="err">Ingresá el nombre.</span>
+    }
+  </label>
+
+  <div class="grid-2">
+    <label class="field">
+      Código de barras
+      <input
+        type="text"
+        inputmode="numeric"
+        formControlName="barcode"
+        autocomplete="off"
+        [placeholder]="isService() ? 'No lleva' : 'Escaneá o escribí'"
+        [class.invalid]="invalid('barcode')"
+      />
+      @if (invalid('barcode')) {
+        <span class="err">Solo números.</span>
+      }
+    </label>
+    <div class="field">
+      <span id="pf-category">Categoría</span>
+      <p-select
+        formControlName="categoryId"
+        [options]="categories()"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Elegí una"
+        ariaLabelledBy="pf-category"
+        appendTo="body"
+        [class.invalid]="invalid('categoryId')"
+      />
+      @if (invalid('categoryId')) {
+        <span class="err">Elegí la categoría.</span>
+      }
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="field">
+      <span id="pf-supplier">Proveedor</span>
+      <p-select
+        formControlName="supplierId"
+        [options]="suppliers()"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Sin proveedor"
+        [showClear]="true"
+        ariaLabelledBy="pf-supplier"
+        appendTo="body"
+      />
+    </div>
+    <label class="check">
+      <input type="checkbox" formControlName="isService" />
+      Es un servicio (sin stock)
+    </label>
+  </div>
+
+  <div class="price-box">
+    <div class="field">
+      <span id="pf-cost">Costo</span>
+      <p-inputnumber
+        formControlName="costPesos"
+        mode="currency"
+        currency="ARS"
+        locale="es-AR"
+        [min]="0"
+        ariaLabelledBy="pf-cost"
+        inputStyleClass="num"
+        [class.invalid]="invalid('costPesos')"
+      />
+    </div>
+    <div class="field">
+      <span id="pf-margin">Margen</span>
+      <p-inputnumber
+        formControlName="marginPct"
+        suffix=" %"
+        locale="es-AR"
+        [min]="0"
+        [maxFractionDigits]="2"
+        ariaLabelledBy="pf-margin"
+        inputStyleClass="num"
+        [class.invalid]="invalid('marginPct')"
+      />
+    </div>
+    <div class="field final">
+      <span>Precio final</span>
+      <output class="final-value" aria-live="polite">{{ (finalPrice() | money) || '—' }}</output>
+    </div>
+    <p class="calc">
+      @if (rawPrice() !== null) {
+        Calculado: {{ rawPrice() | money }} · redondeo a {{ roundTo() * 100 | money: true }}
+      } @else {
+        Precio = costo × (1 + margen), redondeado a {{ roundTo() * 100 | money: true }}
+      }
+      @if (lastChange(); as change) {
+        · último cambio {{ change }}
+      }
+    </p>
+    @if (!canEditPrices()) {
+      <p class="calc locked">Solo el dueño puede cambiar costo y margen.</p>
+    }
+  </div>
+
+  @if (!isService()) {
+    <div class="field">
+      <span>Variantes</span>
+      <div class="chips" formArrayName="variants">
+        @for (v of variants.controls; track v; let i = $index) {
+          @let stock = v.controls.stock.value;
+          <span class="chip" [class.empty]="stock === 0">
+            {{ v.controls.name.value }} · {{ stock }} u.
+            <button
+              type="button"
+              class="chip-remove"
+              [attr.aria-label]="'Quitar variante ' + v.controls.name.value"
+              [disabled]="stock > 0"
+              [title]="stock > 0 ? 'Tiene stock: ajustalo antes de quitarla' : 'Quitar'"
+              (click)="removeVariant(i)"
+            >
+              <i class="pi pi-times" aria-hidden="true"></i>
+            </button>
+          </span>
+        }
+        @if (addingVariant()) {
+          <input
+            #variantInput
+            class="variant-input"
+            type="text"
+            placeholder="Ej.: Rayado"
+            aria-label="Nombre de la variante"
+            (keydown.enter)="$event.preventDefault(); confirmVariant(variantInput)"
+            (keydown.escape)="addingVariant.set(false)"
+            (blur)="confirmVariant(variantInput)"
+          />
+        } @else {
+          <button type="button" class="chip-add" (click)="startAddVariant()">+ Agregar</button>
+        }
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="field">
+        <span id="pf-sellby">Se vende por</span>
+        <p-select
+          formControlName="sellBy"
+          [options]="sellByOptions"
+          optionLabel="label"
+          optionValue="value"
+          ariaLabelledBy="pf-sellby"
+          appendTo="body"
+        />
+      </div>
+      <div class="field">
+        <span id="pf-minstock">Stock mínimo</span>
+        <p-inputnumber
+          formControlName="minStock"
+          [min]="0"
+          [useGrouping]="false"
+          ariaLabelledBy="pf-minstock"
+          inputStyleClass="num"
+        />
+      </div>
+      <div class="field">
+        <span id="pf-expiration">Vencimiento</span>
+        <p-select
+          formControlName="tracksExpiration"
+          [options]="expirationOptions"
+          optionLabel="label"
+          optionValue="value"
+          ariaLabelledBy="pf-expiration"
+          appendTo="body"
+        />
+      </div>
+    </div>
+  }
+
+  @if (error(); as message) {
+    <div class="alert" role="alert">{{ message }}</div>
+  }
+
+  <div class="spacer"></div>
+
+  <div class="actions">
+    <button type="button" class="btn secondary" (click)="cancelEdit.emit()">Cancelar</button>
+    <button type="submit" class="btn primary" [disabled]="saving()">
+      {{ saving() ? 'Guardando…' : isNew() ? 'Crear producto' : 'Guardar cambios' }}
+      <kbd>Ctrl+S</kbd>
+    </button>
+  </div>
+</form>

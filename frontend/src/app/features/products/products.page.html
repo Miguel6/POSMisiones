@@ -1,0 +1,140 @@
+<main class="layout">
+  <section class="list">
+    <div class="title-row">
+      <h1>Productos</h1>
+      <span class="count">
+        @if (isFiltered()) {
+          {{ page().total }} de {{ page().activeCount }} activos
+        } @else {
+          {{ page().activeCount }} activos
+        }
+      </span>
+      <div class="spacer"></div>
+      <button
+        type="button"
+        class="btn outline"
+        disabled
+        title="Próximamente"
+      >
+        Importar Excel / CSV
+      </button>
+      @if (isOwner()) {
+        <button type="button" class="btn primary" (click)="newProduct()">
+          + Nuevo producto <kbd>F7</kbd>
+        </button>
+      }
+    </div>
+
+    <div class="filters">
+      <label class="search">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <span class="sr-only">Buscar producto</span>
+        <input
+          #searchInput
+          type="search"
+          placeholder="Nombre, código o proveedor (F2)"
+          autocomplete="off"
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+        />
+      </label>
+
+      <div class="filter">
+        <span id="f-category">Categoría:</span>
+        <p-select
+          [options]="categories()"
+          optionLabel="name"
+          optionValue="id"
+          placeholder="Todas"
+          [showClear]="!!categoryId()"
+          ariaLabelledBy="f-category"
+          [ngModel]="categoryId()"
+          (ngModelChange)="categoryId.set($event ?? null)"
+        />
+      </div>
+      <div class="filter">
+        <span id="f-supplier">Proveedor:</span>
+        <p-select
+          [options]="suppliers()"
+          optionLabel="name"
+          optionValue="id"
+          placeholder="Todos"
+          [showClear]="!!supplierId()"
+          ariaLabelledBy="f-supplier"
+          [ngModel]="supplierId()"
+          (ngModelChange)="supplierId.set($event ?? null)"
+        />
+      </div>
+      <div class="filter">
+        <span id="f-stock">Stock:</span>
+        <p-select
+          [options]="stockOptions"
+          optionLabel="label"
+          optionValue="value"
+          ariaLabelledBy="f-stock"
+          [ngModel]="stock()"
+          (ngModelChange)="stock.set($event)"
+        />
+      </div>
+      <div class="filter">
+        <span id="f-sort">Orden:</span>
+        <p-select
+          [options]="sortOptions"
+          optionLabel="label"
+          optionValue="value"
+          ariaLabelledBy="f-sort"
+          [ngModel]="sort()"
+          (ngModelChange)="sort.set($event)"
+        />
+      </div>
+    </div>
+
+    @if (loadError(); as message) {
+      <div class="alert" role="alert">
+        {{ message }}
+        <button type="button" class="link" (click)="retry()">Reintentar</button>
+      </div>
+    }
+
+    <app-product-table
+      [products]="page().items"
+      [categories]="categories()"
+      [suppliers]="suppliers()"
+      [selectedId]="selectedId()"
+      [loading]="loading()"
+      (productSelect)="selectProduct($event)"
+    />
+
+    @if (isFiltered() && !loading() && page().total === 0) {
+      <button type="button" class="link center" (click)="clearFilters()">Quitar filtros</button>
+    }
+  </section>
+
+  <aside class="panel" aria-label="Detalle del producto">
+    @if (notice(); as text) {
+      <div class="notice" role="status">{{ text }}</div>
+    }
+    @if (editing(); as e) {
+      <app-product-form
+        [product]="e.product"
+        [categories]="categories()"
+        [suppliers]="suppliers()"
+        [canEditPrices]="isOwner()"
+        [saving]="saving()"
+        [error]="saveError()"
+        (save)="save($event)"
+        (cancelEdit)="closeEditor()"
+      />
+    } @else {
+      <div class="empty">
+        <i class="pi pi-box" aria-hidden="true"></i>
+        <p>Elegí un producto de la lista para ver o editar sus datos.</p>
+        @if (isOwner()) {
+          <button type="button" class="btn outline" (click)="newProduct()">
+            Crear producto nuevo <kbd>F7</kbd>
+          </button>
+        }
+      </div>
+    }
+  </aside>
+</main>
