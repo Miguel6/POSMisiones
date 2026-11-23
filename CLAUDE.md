@@ -19,7 +19,7 @@ fotocopias, impresiones, anillados, plastificados. Pico de ventas en temporada e
 
 ## Stack
 
-- **Frontend:** Angular 18+ (standalone components + signals), **PrimeNG** (preset Aura), PWA (`@angular/pwa`), **Dexie.js** (IndexedDB).
+- **Frontend:** Angular 21 (standalone components + signals), **PrimeNG 21** (preset Aura), PWA (`@angular/pwa`), **Dexie.js** (IndexedDB), **MiniSearch** (búsqueda difusa en el cliente).
 - **Backend:** ASP.NET Core (.NET 8/9) Web API, **monolito modular**, EF Core.
 - **DB:** SQL Server (Azure SQL Serverless en prod, LocalDB/Express en dev).
 - **Jobs:** Hangfire o Azure Function (facturación ARCA, aumentos programados, backups).
@@ -39,7 +39,8 @@ fotocopias, impresiones, anillados, plastificados. Pico de ventas en temporada e
   Kiosco.Tests
 /frontend
   src/app/
-    core/        → auth, interceptors (JWT), sync.service, db (Dexie), hotkey.service
+    core/        → auth, guards, interceptors (JWT), layout (AppShell), catalog (CatalogService + búsqueda),
+                   config (StoreService), sync.service, db (Dexie), hotkey.service
     shared/      → componentes UI genéricos, pipes (money)
     features/
       register/ (caja)  checkout/ (cobro)  products/  pricing/  inventory/ (stock)
@@ -60,6 +61,8 @@ Módulos del backend: **Catálogo, Precios, Stock, Ventas, Caja, Compras, Client
 - **IDs GUID generados en el cliente** para ventas → idempotencia en la sincronización offline
   (si llega dos veces, la API responde "ya existe" y no duplica).
 - **Precio = costo × (1 + margen)**, con redondeo configurable ($10 / $50 / $100). Todo cambio queda en `PreciosHistorial`.
+  El redondeo se define **por categoría** (`roundTo`) y va al **múltiplo más cercano** ($ 952 → $ 950).
+  La API calcula el precio final; el front lo muestra en vivo con la misma regla (`shared/utils/pricing.ts`).
 - **Una venta puede tener varios pagos** (`VentaPagos`): efectivo, débito, crédito, QR Mercado Pago, transferencia, fiado.
 - **Facturación ARCA desacoplada:** la venta se registra al instante; un job emite la factura con reintentos.
   Integrar vía un servicio intermediario con API REST, no directo a los WS SOAP.
@@ -81,6 +84,24 @@ Módulos del backend: **Catálogo, Precios, Stock, Ventas, Caja, Compras, Client
 3. La API responde OK o "ya existe" → se marca `sincronizada`.
 4. Cada X minutos se baja el catálogo actualizado (precios y stock).
 La UI siempre muestra el estado de conexión y la cantidad de ventas pendientes.
+
+## Búsqueda de productos
+
+- **En el cliente, no en el servidor.** `CatalogService` (`core/catalog/`) baja el catálogo una vez, lo indexa
+  con **MiniSearch** y busca en memoria: instantáneo y funciona sin internet. **No usar Elasticsearch** ni buscar
+  contra la API en cada tecla. En el paso offline, el catálogo se persiste en Dexie y se carga desde ahí.
+- **Reglas** (`core/catalog/product-search.ts`, con tests):
+  - Tolera errores de tipeo **también mientras se tipea**: "afa", "afaj", "afajor" → Alfajor.
+    Para eso cada palabra se indexa junto con sus comienzos ("alf", "alfa", "alfaj"…) y la tolerancia
+    compara contra ellos. Errores: 1 de 3 a 5 letras, 2 desde 6 letras.
+  - Busca por prefijo exacto ("alf"), ignora acentos y mayúsculas, exige todas las palabras.
+    Lo tipeado exacto aparece antes que lo aproximado.
+  - Campos: nombre (peso 3), código de barras (peso 2), categoría, proveedor.
+  - Los números y los términos de 1–2 letras **no** admiten errores ("500" no trae "550").
+  - Verificar siempre letra por letra, no solo con la palabra completa.
+- **Lector de código de barras:** usar `findByBarcode()` (coincidencia exacta), no la búsqueda difusa.
+- Al crear o editar un producto, `CatalogService.upsert()` actualiza la lista y el índice sin volver a bajar todo.
+- Toda pantalla que busque productos (Caja, Productos, Stock, Listas escolares) usa `CatalogService`.
 
 ## Diseño de UI
 

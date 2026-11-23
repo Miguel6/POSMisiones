@@ -4,9 +4,9 @@
       <h1>Productos</h1>
       <span class="count">
         @if (isFiltered()) {
-          {{ page().total }} de {{ page().activeCount }} activos
+          {{ results().length }} de {{ activeCount() }} activos
         } @else {
-          {{ page().activeCount }} activos
+          {{ activeCount() }} activos
         }
       </span>
       <div class="spacer"></div>
@@ -32,7 +32,7 @@
         <input
           #searchInput
           type="search"
-          placeholder="Nombre, código o proveedor (F2)"
+          placeholder="Nombre, código, categoría o proveedor (F2)"
           autocomplete="off"
           [ngModel]="search()"
           (ngModelChange)="search.set($event)"
@@ -97,7 +97,7 @@
     }
 
     <app-product-table
-      [products]="page().items"
+      [products]="results()"
       [categories]="categories()"
       [suppliers]="suppliers()"
       [selectedId]="selectedId()"
@@ -105,7 +105,7 @@
       (productSelect)="selectProduct($event)"
     />
 
-    @if (isFiltered() && !loading() && page().total === 0) {
+    @if (isFiltered() && !loading() && results().length === 0) {
       <button type="button" class="link center" (click)="clearFilters()">Quitar filtros</button>
     }
   </section>

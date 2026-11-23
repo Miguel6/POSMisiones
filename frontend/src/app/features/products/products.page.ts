@@ -8,26 +8,16 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Select } from 'primeng/select';
-import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { CatalogService } from '../../core/catalog/catalog.service';
 import { HotkeyService } from '../../core/services/hotkey.service';
 import { apiErrorMessage } from '../../shared/utils/api-error';
 import { ProductFormComponent } from './components/product-form/product-form.component';
 import { ProductTableComponent } from './components/product-table/product-table.component';
-import {
-  Category,
-  Product,
-  ProductInput,
-  ProductPage,
-  ProductQuery,
-  ProductSort,
-  StockFilter,
-  Supplier,
-} from './products.models';
+import { Product, ProductInput, ProductSort, StockFilter } from './products.models';
 import { ProductsApiService } from './services/products-api.service';
 
 /** Qué muestra el panel derecho: nada, un producto existente o uno nuevo (product: null). */
@@ -42,6 +32,7 @@ type Editing = { product: Product | null } | null;
 })
 export class ProductsPage {
   private readonly api = inject(ProductsApiService);
+  private readonly catalog = inject(CatalogService);
   private readonly auth = inject(AuthService);
   private readonly hotkeys = inject(HotkeyService);
 
@@ -53,7 +44,6 @@ export class ProductsPage {
   protected readonly supplierId = signal<string | null>(null);
   protected readonly stock = signal<StockFilter>('all');
   protected readonly sort = signal<ProductSort>('bestsellers');
-  private readonly refresh = signal(0);
 
   protected readonly stockOptions: { value: StockFilter; label: string }[] = [
     { value: 'all', label: 'Todos' },
@@ -68,12 +58,35 @@ export class ProductsPage {
     { value: 'price', label: 'Mayor precio' },
   ];
 
-  // Datos
-  protected readonly categories = signal<Category[]>([]);
-  protected readonly suppliers = signal<Supplier[]>([]);
-  protected readonly page = signal<ProductPage>({ items: [], total: 0, activeCount: 0 });
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal<string | null>(null);
+  // Datos (catálogo en memoria)
+  protected readonly categories = this.catalog.categories;
+  protected readonly suppliers = this.catalog.suppliers;
+  protected readonly loading = this.catalog.loading;
+  protected readonly loadError = this.catalog.error;
+  protected readonly activeCount = computed(() => this.catalog.products().length);
+
+  /**
+   * Resultado de búsqueda + filtros + orden, calculado en memoria en cada tecla.
+   * Con texto en el buscador, "Más vendidos" se reemplaza por relevancia
+   * (lo más parecido a lo tipeado primero); "Nombre" y "Mayor precio" se respetan.
+   */
+  protected readonly results = computed(() => {
+    const text = this.search().trim();
+    const categoryId = this.categoryId();
+    const supplierId = this.supplierId();
+    const stock = this.stock();
+    const sort = this.sort();
+
+    let list = text ? this.catalog.search(text) : [...this.catalog.products()];
+    if (categoryId) list = list.filter((p) => p.categoryId === categoryId);
+    if (supplierId) list = list.filter((p) => p.supplierId === supplierId);
+    if (stock !== 'all') list = list.filter((p) => p.stockStatus === stock);
+
+    if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    else if (sort === 'price') list.sort((a, b) => b.priceCents - a.priceCents);
+    else if (!text) list.sort((a, b) => a.salesRank - b.salesRank);
+    return list;
+  });
 
   // Edición
   protected readonly editing = signal<Editing>(null);
@@ -93,40 +106,10 @@ export class ProductsPage {
   private readonly form = viewChild(ProductFormComponent);
   private readonly searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
 
-  private readonly query = computed<ProductQuery & { refresh: number }>(() => ({
-    search: this.search(),
-    categoryId: this.categoryId(),
-    supplierId: this.supplierId(),
-    stock: this.stock(),
-    sort: this.sort(),
-    refresh: this.refresh(),
-  }));
-
   constructor() {
     const destroyRef = inject(DestroyRef);
 
-    this.loadLookups();
-
-    toObservable(this.query)
-      .pipe(
-        debounceTime(200),
-        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
-        tap(() => this.loading.set(true)),
-        switchMap((q) =>
-          this.api.list(q).pipe(
-            tap(() => this.loadError.set(null)),
-            catchError((err) => {
-              this.loadError.set(apiErrorMessage(err));
-              return of(null);
-            }),
-          ),
-        ),
-        takeUntilDestroyed(destroyRef),
-      )
-      .subscribe((page) => {
-        if (page) this.page.set(page);
-        this.loading.set(false);
-      });
+    this.catalog.ensureLoaded();
 
     this.hotkeys.register('F7', () => this.newProduct(), destroyRef);
     this.hotkeys.register('Ctrl+S', () => this.form()?.submit(), destroyRef);
@@ -165,7 +148,7 @@ export class ProductsPage {
       this.form()?.markSaved();
       this.editing.set({ product: saved });
       this.showNotice(current.product ? 'Cambios guardados.' : `"${saved.name}" creado.`);
-      this.refresh.update((n) => n + 1);
+      this.catalog.upsert(saved);
     } catch (err) {
       this.saveError.set(apiErrorMessage(err));
     } finally {
@@ -174,8 +157,7 @@ export class ProductsPage {
   }
 
   protected retry(): void {
-    this.refresh.update((n) => n + 1);
-    if (!this.categories().length) this.loadLookups();
+    this.catalog.load();
   }
 
   private openEditor(editing: Editing): void {
@@ -185,19 +167,6 @@ export class ProductsPage {
 
   private confirmDiscard(): boolean {
     return !this.form()?.isDirty() || confirm('Hay cambios sin guardar. ¿Descartarlos?');
-  }
-
-  private async loadLookups(): Promise<void> {
-    try {
-      const [categories, suppliers] = await Promise.all([
-        this.api.categories(),
-        this.api.suppliers(),
-      ]);
-      this.categories.set(categories);
-      this.suppliers.set(suppliers);
-    } catch (err) {
-      this.loadError.set(apiErrorMessage(err));
-    }
   }
 
   private noticeTimer?: ReturnType<typeof setTimeout>;

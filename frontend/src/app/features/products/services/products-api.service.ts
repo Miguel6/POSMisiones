@@ -1,34 +1,15 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, firstValueFrom } from 'rxjs';
-import {
-  Category,
-  Product,
-  ProductInput,
-  ProductPage,
-  ProductQuery,
-  Supplier,
-} from '../products.models';
+import { firstValueFrom } from 'rxjs';
+import { Product, ProductInput } from '../products.models';
 
+/**
+ * Altas y cambios de productos. La lectura y la búsqueda van por CatalogService,
+ * que tiene el catálogo en memoria.
+ */
 @Injectable({ providedIn: 'root' })
 export class ProductsApiService {
   private readonly http = inject(HttpClient);
-
-  list(query: ProductQuery): Observable<ProductPage> {
-    let params = new HttpParams().set('sort', query.sort).set('stock', query.stock);
-    if (query.search.trim()) params = params.set('search', query.search.trim());
-    if (query.categoryId) params = params.set('categoryId', query.categoryId);
-    if (query.supplierId) params = params.set('supplierId', query.supplierId);
-    return this.http.get<ProductPage>('/api/products', { params });
-  }
-
-  categories(): Promise<Category[]> {
-    return firstValueFrom(this.http.get<Category[]>('/api/categories'));
-  }
-
-  suppliers(): Promise<Supplier[]> {
-    return firstValueFrom(this.http.get<Supplier[]>('/api/suppliers'));
-  }
 
   save(id: string | null, input: ProductInput): Promise<Product> {
     const req = id
