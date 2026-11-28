@@ -180,6 +180,11 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
 - **Venta:** `BarcodeInputComponent`, `CartTableComponent`, `CartRowComponent`, `QuantityStepperComponent`, `TotalDisplayComponent`,
   `QuickSaleGridComponent`, `QuickSaleTileComponent`, `PaymentMethodPickerComponent`, `PaymentLineComponent`,
   `CashTenderComponent`, `ReceiptTypeSelectorComponent`, `CustomerSelectorComponent`.
+- **Modales:** `DialogService` (`shared/components/dialog/`) con builder encadenable; `<app-dialog-host />` en `app.html`.
+  `dialogs.create<T>().addTitle().addDescription().setTone().addDetail().addHighlight().addComponent()
+  .addCancel().addAction({ label, value, variant, hint, autofocus }).open()` → `Promise<T | undefined>`.
+  Usa `<dialog>` nativo (foco atrapado, Esc). Mientras hay un modal abierto, `HotkeyService` queda en pausa.
+  No usar `confirm()` / `alert()` del navegador.
 - **Genéricos:** `MoneyPipe`, `MoneyInputComponent` (`p-inputNumber` es-AR), `StatusBadgeComponent` (ok/warning/danger/info/neutral),
   `KpiCardComponent`, `AlertGroupComponent`, `MovementLedgerComponent` (kardex y cuenta corriente),
   `SegmentedControlComponent`, `FilterBarComponent`, `EmptyStateComponent`, `ToastAlertComponent`.

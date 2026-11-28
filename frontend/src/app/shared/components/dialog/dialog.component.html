@@ -1,0 +1,67 @@
+@let c = config();
+
+<dialog
+  #el
+  [class]="'size-' + c.size + ' tone-' + c.tone"
+  [attr.aria-labelledby]="c.title ? titleId() : null"
+  [attr.aria-describedby]="c.description ? descId() : null"
+  (cancel)="onCancel($event)"
+  (click)="onBackdrop($event)"
+>
+  <div class="box">
+    @if (icon() || c.title) {
+      <header>
+        @if (icon()) {
+          <span class="icon" aria-hidden="true"><i class="pi" [class]="'pi ' + icon()"></i></span>
+        }
+        @if (c.title) {
+          <h2 [id]="titleId()">{{ c.title }}</h2>
+        }
+      </header>
+    }
+
+    @if (c.description) {
+      <p class="description" [id]="descId()">{{ c.description }}</p>
+    }
+
+    @if (c.details.length) {
+      <dl class="details">
+        @for (d of c.details; track $index) {
+          <div class="detail" [class.strong]="d.strong">
+            <dt>{{ d.label }}</dt>
+            <dd>{{ d.value }}</dd>
+          </div>
+        }
+      </dl>
+    }
+
+    @if (c.highlight; as h) {
+      <div class="highlight" [class]="'highlight tone-' + h.tone">
+        <span class="h-label">{{ h.label }}</span>
+        <span class="h-value">{{ h.value }}</span>
+      </div>
+    }
+
+    @if (c.content; as content) {
+      <div class="content">
+        <ng-container *ngComponentOutlet="content.component; inputs: content.inputs ?? {}" />
+      </div>
+    }
+
+    <footer>
+      @for (a of c.actions; track $index) {
+        <button
+          type="button"
+          [class]="'btn ' + (a.variant ?? 'secondary')"
+          [attr.data-autofocus]="a.autofocus ? '' : null"
+          (click)="choose(a.value)"
+        >
+          {{ a.label }}
+          @if (a.hint) {
+            <kbd>{{ a.hint }}</kbd>
+          }
+        </button>
+      }
+    </footer>
+  </div>
+</dialog>

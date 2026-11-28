@@ -23,6 +23,7 @@ import { HotkeyService } from '../../core/services/hotkey.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
 const formatMoney = (cents: number) => new MoneyPipe().transform(cents);
+import { DialogService } from '../../shared/components/dialog/dialog.service';
 import { apiErrorMessage } from '../../shared/utils/api-error';
 import { CashTenderComponent } from './components/cash-tender/cash-tender.component';
 import { PaymentLineComponent } from './components/payment-line/payment-line.component';
@@ -56,6 +57,7 @@ export class CheckoutPage {
   private readonly catalog = inject(CatalogService);
   private readonly router = inject(Router);
   private readonly hotkeys = inject(HotkeyService);
+  private readonly dialogs = inject(DialogService);
 
   protected readonly methods = PAYMENT_METHODS;
   protected readonly devTools = isDevMode();
@@ -256,6 +258,10 @@ export class CheckoutPage {
   protected async confirm(): Promise<void> {
     const session = this.auth.session();
     if (!this.summary().complete || this.submitting() || !session) return;
+    if (!(await this.askConfirmation())) {
+      this.focusConfirmOrCash();
+      return;
+    }
 
     this.submitting.set(true);
     this.error.set(null);
@@ -271,6 +277,37 @@ export class CheckoutPage {
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  /** Resumen del cobro antes de registrar: medios de pago, total y vuelto en grande. */
+  private askConfirmation(): Promise<boolean | undefined> {
+    const s = this.summary();
+    const receipt = { ticket: 'Ticket', 'invoice-b': 'Factura B', 'invoice-a': 'Factura A', none: 'Sin comprobante' }[
+      this.cart.receiptType()
+    ];
+    const dialog = this.dialogs
+      .create<boolean>()
+      .addTitle('¿Confirmar la venta?')
+      .addDescription(
+        `${this.cart.unitCount()} ${this.cart.unitCount() === 1 ? 'unidad' : 'unidades'} · ${receipt}`,
+      )
+      .setTone('success')
+      .setIcon('pi-receipt');
+
+    for (const p of this.cart.payments().filter((x) => x.method !== 'cash' && x.status === 'approved')) {
+      dialog.addDetail(methodInfo(p.method).label, formatMoney(p.amountCents));
+    }
+    if (s.cashTenderedCents > 0) {
+      dialog.addDetail('Efectivo recibido', formatMoney(s.cashTenderedCents));
+    }
+    dialog.addDetail('Total', formatMoney(this.cart.totalCents()), { strong: true });
+    if (s.changeCents > 0) dialog.addHighlight('Vuelto', formatMoney(s.changeCents), 'warning');
+
+    return dialog
+      .addCancel('Volver')
+      .setDismissible(true, false)
+      .addAction({ label: 'Confirmar venta', value: true, variant: 'primary', hint: 'Enter', autofocus: true })
+      .open();
   }
 
   protected back(): void {

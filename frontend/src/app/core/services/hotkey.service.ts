@@ -10,6 +10,21 @@ export type HotkeyHandler = (event: KeyboardEvent) => void;
 @Injectable({ providedIn: 'root' })
 export class HotkeyService {
   private readonly handlers = new Map<string, HotkeyHandler[]>();
+  private suspensions = 0;
+
+  /**
+   * Pausa todos los atajos (por ejemplo, mientras hay un modal abierto: el modal maneja
+   * su propio teclado). Devuelve la función que la levanta. Admite pausas anidadas.
+   */
+  suspend(): () => void {
+    this.suspensions++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.suspensions--;
+    };
+  }
 
   constructor() {
     inject(DOCUMENT).addEventListener('keydown', (e) => this.dispatch(e));
@@ -30,6 +45,7 @@ export class HotkeyService {
   }
 
   private dispatch(e: KeyboardEvent): void {
+    if (this.suspensions > 0) return;
     const parts: string[] = [];
     if (e.ctrlKey || e.metaKey) parts.push('ctrl');
     if (e.altKey) parts.push('alt');
