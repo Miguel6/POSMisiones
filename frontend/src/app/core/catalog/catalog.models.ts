@@ -43,3 +43,18 @@ export interface Product {
   active: boolean;
   lastPriceChange: { at: string; pct: number } | null;
 }
+
+/** Lo que se manda al crear o editar un producto. El precio lo calcula la API. */
+export interface ProductInput {
+  name: string;
+  barcode: string;
+  categoryId: string;
+  supplierId: string | null;
+  costCents: number;
+  marginPct: number;
+  isService: boolean;
+  sellBy: SellBy;
+  minStock: number;
+  tracksExpiration: boolean;
+  variants: Variant[];
+}

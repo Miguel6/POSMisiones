@@ -51,6 +51,22 @@ fotocopias, impresiones, anillados, plastificados. Pico de ventas en temporada e
 ```
 Nada de datos hardcodeados en el frontend: si falta un endpoint, agregarlo al mock-api.
 
+### Frontend ↔ API: DTOs y adapters
+El frontend nunca usa la forma de la API directamente (`core/api/adapter.ts`):
+```
+API ──► XxxDto ──Adapter.adapt()──► Modelo ──► servicios y pantallas
+API ◄── XxxRequestDto ◄──RequestAdapter.toRequest()── Modelo
+```
+- **DTO** (`*.dto.ts`): lo que manda o recibe la API, tal cual; campos opcionales donde el backend puede omitirlos.
+- **Adapter** (`*.adapters.ts`): clase `@Injectable` que implementa `Adapter<TDto, TModel>` (`adapt`) o
+  `RequestAdapter<TModel, TDto>` (`toRequest`). Completa valores por defecto, normaliza valores desconocidos
+  con `oneOf()` y convierte unidades. Listas con `adaptList()`.
+- **Regla:** ningún servicio hace `http.get<Modelo>()`; siempre `http.get<XxxDto>()` + adapter.
+  Si cambia la API (un nombre, pesos decimales en vez de centavos, un campo que falta), se tocan **solo** el DTO
+  y su adapter. Cada adapter tiene tests.
+- Ante un valor desconocido, el adapter elige la opción **segura**: rol desconocido → `Cajero`;
+  estado de QR desconocido → `pending` (nunca se da por cobrado).
+
 Módulos del backend: **Catálogo, Precios, Stock, Ventas, Caja, Compras, Clientes, Facturación, Reportes**.
 
 ## Reglas de dominio (NO romper)

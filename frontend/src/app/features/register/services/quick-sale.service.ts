@@ -2,12 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Product } from '../../../core/catalog/catalog.models';
+import { adaptList } from '../../../core/api/adapter';
 import { CatalogService } from '../../../core/catalog/catalog.service';
+import { QuickSaleSlot, QuickSaleSlotAdapter, QuickSaleSlotDto } from './quick-sale.adapters';
 
-interface QuickSaleSlot {
-  productId: string;
-  label: string;
-}
 
 export interface QuickSaleTile {
   /** Alt+key: 1..9 */
@@ -22,6 +20,7 @@ export interface QuickSaleTile {
 export class QuickSaleService {
   private readonly http = inject(HttpClient);
   private readonly catalog = inject(CatalogService);
+  private readonly adapter = inject(QuickSaleSlotAdapter);
   private readonly slots = signal<QuickSaleSlot[]>([]);
   private loaded = false;
 
@@ -35,7 +34,7 @@ export class QuickSaleService {
       .slice(0, 9)
       .map(({ slot, product }, i) => ({
         key: i + 1,
-        label: slot.label,
+        label: slot.label || product.name,
         product,
         color: colorOf.get(product.categoryId) ?? 'medium-gray',
       }));
@@ -44,7 +43,8 @@ export class QuickSaleService {
   async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
     try {
-      this.slots.set(await firstValueFrom(this.http.get<QuickSaleSlot[]>('/api/quick-sale')));
+      const dtos = await firstValueFrom(this.http.get<QuickSaleSlotDto[]>('/api/quick-sale'));
+      this.slots.set(adaptList(this.adapter, dtos));
       this.loaded = true;
     } catch {
       // Sin botones de venta rápida: la caja funciona igual con el lector.

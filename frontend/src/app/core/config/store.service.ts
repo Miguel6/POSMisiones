@@ -2,19 +2,23 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Shift } from '../auth/auth.models';
+import { StoreAdapter } from './store.adapters';
 import { DEFAULT_STORE, StoreInfo } from './store.config';
+import { StoreDto } from './store.dto';
 
 /** Datos del local (nombre, cajas, turnos). Se cargan una vez al iniciar la app. */
 @Injectable({ providedIn: 'root' })
 export class StoreService {
   private readonly http = inject(HttpClient);
+  private readonly adapter = inject(StoreAdapter);
   private readonly _info = signal<StoreInfo>(DEFAULT_STORE);
 
   readonly info = this._info.asReadonly();
 
   async load(): Promise<void> {
     try {
-      this._info.set(await firstValueFrom(this.http.get<StoreInfo>('/api/store')));
+      const dto = await firstValueFrom(this.http.get<StoreDto>('/api/store'));
+      this._info.set(this.adapter.adapt(dto));
     } catch (err) {
       // TODO(offline): leer la última copia guardada en Dexie.
       console.warn('No se pudo cargar /api/store; uso valores por defecto.', err);

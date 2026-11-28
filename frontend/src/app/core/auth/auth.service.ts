@@ -1,7 +1,10 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { LoginRequest, LoginResponse, LoginResult, Session, StaffUser } from './auth.models';
+import { adaptList } from '../api/adapter';
+import { LoginRequestAdapter, LoginResponseAdapter, StaffUserAdapter } from './auth.adapters';
+import { LoginResponseDto, StaffUserDto } from './auth.dto';
+import { LoginRequest, LoginResult, Session, StaffUser } from './auth.models';
 
 const STORAGE_KEY = 'kiosco.session';
 
@@ -14,6 +17,9 @@ const STORAGE_KEY = 'kiosco.session';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly userAdapter = inject(StaffUserAdapter);
+  private readonly loginResponse = inject(LoginResponseAdapter);
+  private readonly loginRequest = inject(LoginRequestAdapter);
 
   private readonly _session = signal<Session | null>(restoreSession());
   private readonly _users = signal<StaffUser[]>([]);
@@ -34,7 +40,8 @@ export class AuthService {
 
   async loadUsers(): Promise<void> {
     try {
-      this._users.set(await firstValueFrom(this.http.get<StaffUser[]>('/api/auth/users')));
+      const dtos = await firstValueFrom(this.http.get<StaffUserDto[]>('/api/auth/users'));
+      this._users.set(adaptList(this.userAdapter, dtos));
       this._usersError.set(false);
     } catch {
       this._usersError.set(true);
@@ -43,7 +50,10 @@ export class AuthService {
 
   async login(req: LoginRequest): Promise<LoginResult> {
     try {
-      const res = await firstValueFrom(this.http.post<LoginResponse>('/api/auth/login', req));
+      const dto = await firstValueFrom(
+        this.http.post<LoginResponseDto>('/api/auth/login', this.loginRequest.toRequest(req)),
+      );
+      const res = this.loginResponse.adapt(dto);
       this._session.set({
         user: res.user,
         token: res.token,

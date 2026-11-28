@@ -3,6 +3,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { apiErrorMessage } from '../../shared/utils/api-error';
+import { adaptList } from '../api/adapter';
+import { CategoryAdapter, ProductAdapter, SupplierAdapter } from './catalog.adapters';
+import { CategoryDto, ProductPageDto, SupplierDto } from './catalog.dto';
 import { Category, Product, Supplier } from './catalog.models';
 import { SearchableProduct, createProductIndex, searchProductIds } from './product-search';
 
@@ -18,6 +21,9 @@ const STALE_AFTER_MS = 5 * 60_000;
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
   private readonly http = inject(HttpClient);
+  private readonly productAdapter = inject(ProductAdapter);
+  private readonly categoryAdapter = inject(CategoryAdapter);
+  private readonly supplierAdapter = inject(SupplierAdapter);
   private readonly index = createProductIndex();
   private loadedAt = 0;
   private pending: Promise<void> | null = null;
@@ -80,18 +86,21 @@ export class CatalogService {
   private async fetchAll(): Promise<void> {
     this._loading.set(true);
     try {
-      const [page, categories, suppliers] = await Promise.all([
-        firstValueFrom(this.http.get<{ items: Product[] }>('/api/products')),
-        firstValueFrom(this.http.get<Category[]>('/api/categories')),
-        firstValueFrom(this.http.get<Supplier[]>('/api/suppliers')),
+      const [pageDto, categoryDtos, supplierDtos] = await Promise.all([
+        firstValueFrom(this.http.get<ProductPageDto>('/api/products')),
+        firstValueFrom(this.http.get<CategoryDto[]>('/api/categories')),
+        firstValueFrom(this.http.get<SupplierDto[]>('/api/suppliers')),
       ]);
+      const products = adaptList(this.productAdapter, pageDto.items);
+      const categories = adaptList(this.categoryAdapter, categoryDtos);
+      const suppliers = adaptList(this.supplierAdapter, supplierDtos);
       // Primero los nombres: el índice los usa para buscar por categoría y proveedor.
       this._categories.set(categories);
       this._suppliers.set(suppliers);
 
       this.index.removeAll();
-      this.index.addAll(page.items.map((p) => this.toSearchable(p)));
-      this._products.set(page.items);
+      this.index.addAll(products.map((p) => this.toSearchable(p)));
+      this._products.set(products);
 
       this.loadedAt = Date.now();
       this._error.set(null);

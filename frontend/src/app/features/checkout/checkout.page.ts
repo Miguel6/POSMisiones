@@ -18,7 +18,7 @@ import { CatalogService } from '../../core/catalog/catalog.service';
 import { PaymentMethod } from '../../core/sales/cart.models';
 import { CartService } from '../../core/sales/cart.service';
 import { maxNonCashCents, planElectronicPayment, suggestCashCents } from '../../core/sales/payment-math';
-import { SalesApiService, buildSalePayload } from '../../core/sales/sales-api.service';
+import { SalesApiService } from '../../core/sales/sales-api.service';
 import { HotkeyService } from '../../core/services/hotkey.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
@@ -266,8 +266,12 @@ export class CheckoutPage {
     this.submitting.set(true);
     this.error.set(null);
     try {
-      const payload = buildSalePayload(this.cart.sale(), this.cart.totalCents(), this.summary(), session);
-      await this.api.submit(payload);
+      await this.api.submit({
+        sale: this.cart.sale(),
+        totalCents: this.cart.totalCents(),
+        summary: this.summary(),
+        session,
+      });
       this.cart.complete();
       this.catalog.load(); // refresca el stock en segundo plano
       await this.router.navigateByUrl('/register');
