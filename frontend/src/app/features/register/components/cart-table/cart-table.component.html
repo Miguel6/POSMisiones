@@ -1,0 +1,69 @@
+<div class="head" aria-hidden="true">
+  <span>Producto</span>
+  <span class="center">Cantidad</span>
+  <span class="num">Precio</span>
+  <span class="num">Subtotal</span>
+  <span></span>
+</div>
+
+<ul class="rows" aria-label="Ítems de la venta">
+  @for (line of lines(); track line.id) {
+    <li
+      class="row"
+      [attr.data-line]="line.id"
+      [class.selected]="line.id === selectedId()"
+      [attr.aria-current]="line.id === selectedId() ? 'true' : null"
+      (click)="lineSelect.emit(line.id)"
+    >
+      <div class="product">
+        <span class="dot" aria-hidden="true" [style.background]="'var(--' + line.color + '-dark)'"></span>
+        <div class="text">
+          <div class="name">{{ line.name }}</div>
+          <div class="detail">{{ line.detail }}</div>
+        </div>
+      </div>
+
+      <div class="stepper">
+        <button
+          type="button"
+          [attr.aria-label]="'Restar uno de ' + line.name"
+          [disabled]="line.qty <= 1"
+          (click)="$event.stopPropagation(); qtyChange.emit({ id: line.id, qty: line.qty - 1 }); editDone.emit()"
+        >
+          −
+        </button>
+        <input
+          #qtyInput
+          class="qty"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [attr.aria-label]="'Cantidad de ' + line.name"
+          [value]="line.qty"
+          (click)="$event.stopPropagation()"
+          (change)="commitQty(line.id, qtyInput)"
+          (keydown.enter)="$event.preventDefault(); finishQty(line.id, qtyInput)"
+        />
+        <button
+          type="button"
+          [attr.aria-label]="'Sumar uno de ' + line.name"
+          (click)="$event.stopPropagation(); qtyChange.emit({ id: line.id, qty: line.qty + 1 }); editDone.emit()"
+        >
+          +
+        </button>
+      </div>
+
+      <span class="num muted">{{ line.unitPriceCents | money }}</span>
+      <span class="num subtotal">{{ line.unitPriceCents * line.qty | money }}</span>
+
+      <button
+        type="button"
+        class="remove"
+        [attr.aria-label]="'Quitar ' + line.name"
+        (click)="$event.stopPropagation(); lineRemove.emit(line.id); editDone.emit()"
+      >
+        <i class="pi pi-times" aria-hidden="true"></i>
+      </button>
+    </li>
+  }
+</ul>

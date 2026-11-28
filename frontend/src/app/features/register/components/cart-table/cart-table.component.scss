@@ -1,0 +1,162 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.head,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 110px 130px 44px;
+  gap: 12px;
+  align-items: center;
+}
+
+.head {
+  padding: 12px 20px;
+  background: var(--light-gray);
+  color: var(--dark-gray);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.row {
+  padding: 10px 20px;
+  border-top: 1px solid #eef0f3;
+  cursor: pointer;
+
+  &.selected {
+    background: #eef5fd;
+    box-shadow: inset 3px 0 0 var(--blue-jeans-dark);
+  }
+}
+
+.center {
+  text-align: center;
+}
+
+.num {
+  text-align: right;
+}
+
+.muted {
+  font-size: 15px;
+  color: var(--dark-gray-dark);
+}
+
+.subtotal {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.text {
+  min-width: 0;
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail {
+  font-size: 12px;
+  color: var(--dark-gray);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  button {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--light-gray-dark);
+    color: var(--dark-gray-dark);
+    font: inherit;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+}
+
+input.qty {
+  width: 48px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+  -moz-appearance: textfield;
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  &:focus {
+    outline: none;
+    background: #fff;
+    box-shadow: inset 0 0 0 2px var(--blue-jeans-dark);
+  }
+}
+
+.remove {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--medium-gray-dark);
+  cursor: pointer;
+
+  &:hover {
+    background: #fdecee;
+    color: var(--text-red);
+  }
+}
+
+button:focus-visible {
+  outline: 3px solid var(--blue-jeans-dark);
+  outline-offset: 1px;
+}

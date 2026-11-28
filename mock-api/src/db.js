@@ -10,6 +10,12 @@ const seed = (name) =>
 export const db = {
   products: seed('products.json'),
   priceHistory: [],
+  /** Ventas confirmadas, por id (GUID del cliente). */
+  sales: new Map(),
+  /** Kardex: cada venta descuenta stock con un movimiento. */
+  stockMovements: [],
+  /** Cobros con QR de Mercado Pago (simulados). */
+  qrPayments: new Map(),
 };
 
 export function newId(prefix) {

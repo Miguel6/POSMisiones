@@ -1,8 +1,328 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Router } from '@angular/router';
+
+import { Product, Variant } from '../../core/catalog/catalog.models';
+import { CatalogService } from '../../core/catalog/catalog.service';
+import { NewCartLine } from '../../core/sales/cart.models';
+import { CartService } from '../../core/sales/cart.service';
+import { HotkeyService } from '../../core/services/hotkey.service';
+import { Shortcut, ShortcutBarComponent } from '../../shared/components/shortcut-bar/shortcut-bar.component';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { parseScanInput } from '../../shared/utils/scan-input';
+import { CartTableComponent } from './components/cart-table/cart-table.component';
+import { QuickSaleGridComponent } from './components/quick-sale-grid/quick-sale-grid.component';
+import { QuickSaleService, QuickSaleTile } from './services/quick-sale.service';
+
+/** Algo que espera confirmación antes de entrar al carrito. */
+type Pending =
+  | { kind: 'variant'; product: Product; qty: number }
+  | { kind: 'no-stock'; product: Product; variant: Variant | null; qty: number; available: number };
+
+const MAX_SUGGESTIONS = 8;
 
 @Component({
   selector: 'app-register-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<h1>Register</h1>`,
+  imports: [MoneyPipe, CartTableComponent, QuickSaleGridComponent, ShortcutBarComponent],
+  templateUrl: './register.page.html',
+  styleUrl: './register.page.scss',
 })
-export class RegisterPage {}
+export class RegisterPage {
+  protected readonly cart = inject(CartService);
+  private readonly catalog = inject(CatalogService);
+  private readonly quickSale = inject(QuickSaleService);
+  private readonly hotkeys = inject(HotkeyService);
+  private readonly router = inject(Router);
+
+  protected readonly text = signal('');
+  protected readonly highlight = signal(0);
+  protected readonly pending = signal<Pending | null>(null);
+  protected readonly noStock = computed(() => {
+    const p = this.pending();
+    return p?.kind === 'no-stock' ? p : null;
+  });
+  protected readonly variantChoice = computed(() => {
+    const p = this.pending();
+    return p?.kind === 'variant' ? p : null;
+  });
+  protected readonly flash = signal<string | null>(null);
+
+  protected readonly tiles = this.quickSale.tiles;
+  protected readonly catalogLoading = this.catalog.loading;
+  protected readonly catalogError = this.catalog.error;
+
+  private readonly parsed = computed(() => parseScanInput(this.text()));
+
+  /** Sugerencias mientras se tipea un nombre (o un código parcial de 4+ dígitos). */
+  protected readonly suggestions = computed(() => {
+    const { text, isCode } = this.parsed();
+    if (this.pending() || text.length < (isCode ? 4 : 2)) return [];
+    return this.catalog.search(text).slice(0, MAX_SUGGESTIONS);
+  });
+
+  protected readonly categoryById = computed(
+    () => new Map(this.catalog.categories().map((c) => [c.id, c])),
+  );
+
+  protected readonly shortcuts = computed<Shortcut[]>(() =>
+    this.cart.isEmpty()
+      ? [
+          { key: 'F2', label: 'Buscar' },
+          { key: 'F9', label: this.cart.held().length ? 'Retomar venta en espera' : 'Ventas en espera' },
+          { key: 'Alt 1–9', label: 'Venta rápida' },
+        ]
+      : [
+          { key: 'F1', label: 'Cobrar' },
+          { key: 'F2', label: 'Buscar' },
+          { key: 'F3', label: 'Cantidad' },
+          { key: '+ / −', label: 'Sumar / restar' },
+          { key: 'F8', label: 'Quitar ítem' },
+          { key: 'F9', label: 'Poner en espera' },
+          { key: 'Esc', label: 'Cancelar venta' },
+        ],
+  );
+
+  private readonly scanner = viewChild.required<ElementRef<HTMLInputElement>>('scanner');
+  private readonly cartTable = viewChild(CartTableComponent);
+  private flashTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    this.catalog.ensureLoaded();
+    this.quickSale.ensureLoaded();
+
+    afterNextRender(() => this.focusScanner());
+
+    const on = (combo: string, fn: () => void) => this.hotkeys.register(combo, fn, destroyRef);
+    on('F1', () => this.checkout());
+    on('F2', () => this.focusScanner(true));
+    on('F3', () => this.editQty());
+    on('F8', () => this.removeSelected());
+    on('F9', () => this.toggleHold());
+    on('Escape', () => this.escape());
+    for (let n = 1; n <= 9; n++) on(`Alt+${n}`, () => this.quickAdd(n));
+  }
+
+  // ---------- Lector / buscador ----------
+
+  protected onInput(value: string): void {
+    this.text.set(value);
+    this.highlight.set(0);
+    this.flash.set(null);
+  }
+
+  protected onKeydown(e: KeyboardEvent): void {
+    const pending = this.pending();
+
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      this.submit();
+      return;
+    }
+
+    // Variante: 1..9 elige.
+    if (pending?.kind === 'variant' && /^[1-9]$/.test(e.key)) {
+      e.preventDefault();
+      const variant = pending.product.variants[Number(e.key) - 1];
+      if (variant) this.chooseVariant(variant);
+      return;
+    }
+
+    const suggestions = this.suggestions();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const delta = e.key === 'ArrowDown' ? 1 : -1;
+      if (suggestions.length) {
+        this.highlight.update((i) => (i + delta + suggestions.length) % suggestions.length);
+      } else {
+        this.cart.moveSelection(delta);
+      }
+      return;
+    }
+
+    // Con el campo vacío, + y − cambian la cantidad de la línea resaltada.
+    if (!this.text() && (e.key === '+' || e.key === '-')) {
+      e.preventDefault();
+      const id = this.cart.selectedLineId();
+      if (id) this.cart.changeQty(id, e.key === '+' ? 1 : -1);
+    }
+  }
+
+  /** El lector tiene que quedar siempre enfocado: si el foco se va a "ningún lado", vuelve. */
+  protected onScannerBlur(e: FocusEvent): void {
+    if (!e.relatedTarget) setTimeout(() => this.focusScanner());
+  }
+
+  private submit(): void {
+    const pending = this.pending();
+    if (pending?.kind === 'no-stock') {
+      this.confirmNoStock();
+      return;
+    }
+    if (pending) return;
+
+    const { qty, text, isCode } = this.parsed();
+    if (!text) return;
+
+    if (isCode) {
+      const product = this.catalog.findByBarcode(text);
+      if (product) {
+        this.addProduct(product, qty);
+        return;
+      }
+    }
+
+    const suggestion = this.suggestions()[this.highlight()];
+    if (suggestion) {
+      this.addProduct(suggestion, qty);
+      return;
+    }
+
+    this.showFlash(
+      isCode ? `No encontramos el código ${text}.` : `No hay productos que coincidan con "${text}".`,
+    );
+    this.scanner().nativeElement.select();
+  }
+
+  protected pickSuggestion(product: Product): void {
+    this.addProduct(product, this.parsed().qty);
+    this.focusScanner();
+  }
+
+  // ---------- Agregar al carrito ----------
+
+  private addProduct(product: Product, qty: number): void {
+    if (!product.isService && product.variants.length) {
+      this.pending.set({ kind: 'variant', product, qty });
+      this.text.set('');
+      return;
+    }
+    this.tryAdd(product, null, qty);
+  }
+
+  protected chooseVariant(variant: Variant): void {
+    const pending = this.pending();
+    if (pending?.kind !== 'variant') return;
+    this.pending.set(null);
+    this.tryAdd(pending.product, variant, pending.qty);
+    this.focusScanner();
+  }
+
+  /** Avisa si no alcanza el stock; si alcanza (o es servicio), agrega directo. */
+  private tryAdd(product: Product, variant: Variant | null, qty: number): void {
+    const stock = product.isService ? null : variant ? (variant.stock ?? 0) : (product.stock ?? 0);
+    if (stock !== null) {
+      const available = stock - this.cart.qtyInCart(product.id, variant?.id ?? null);
+      if (qty > available) {
+        this.pending.set({ kind: 'no-stock', product, variant, qty, available });
+        this.text.set('');
+        return;
+      }
+    }
+    this.cart.add(this.lineFor(product, variant), qty);
+    this.text.set('');
+    this.flash.set(null);
+  }
+
+  protected confirmNoStock(): void {
+    const pending = this.pending();
+    if (pending?.kind !== 'no-stock') return;
+    this.pending.set(null);
+    this.cart.add(this.lineFor(pending.product, pending.variant), pending.qty);
+    this.focusScanner();
+  }
+
+  protected cancelPending(): void {
+    this.pending.set(null);
+    this.focusScanner();
+  }
+
+  protected quickAdd(key: number): void {
+    const tile = this.tiles().find((t) => t.key === key);
+    if (tile) this.addTile(tile);
+  }
+
+  protected addTile(tile: QuickSaleTile): void {
+    this.pending.set(null);
+    this.addProduct(tile.product, 1);
+    this.focusScanner();
+  }
+
+  private lineFor(product: Product, variant: Variant | null): NewCartLine {
+    const category = this.categoryById().get(product.categoryId);
+    const code = product.isService ? 'Servicio' : product.barcode || 'Sin código';
+    return {
+      productId: product.id,
+      variantId: variant?.id ?? null,
+      name: variant ? `${product.name} · ${variant.name}` : product.name,
+      detail: [category?.name, code].filter(Boolean).join(' · '),
+      color: category?.color ?? 'medium-gray',
+      unitPriceCents: product.priceCents,
+      isService: product.isService,
+    };
+  }
+
+  // ---------- Acciones de teclado ----------
+
+  protected checkout(): void {
+    if (this.cart.isEmpty() || this.pending()) return;
+    this.router.navigateByUrl('/checkout');
+  }
+
+  private editQty(): void {
+    const id = this.cart.selectedLineId();
+    if (id) this.cartTable()?.focusQty(id);
+  }
+
+  private removeSelected(): void {
+    const id = this.cart.selectedLineId();
+    if (id) this.cart.remove(id);
+    this.focusScanner();
+  }
+
+  protected toggleHold(): void {
+    if (this.cart.isEmpty()) {
+      if (this.cart.resume()) this.flash.set(null);
+      else this.showFlash('No hay ventas en espera.');
+    } else {
+      this.cart.hold();
+      this.showFlash('Venta puesta en espera. F9 para retomarla.');
+    }
+    this.focusScanner();
+  }
+
+  /** Esc: cierra lo que esté abierto; si no hay nada, cancela la venta. */
+  private escape(): void {
+    if (document.activeElement !== this.scanner().nativeElement) {
+      this.focusScanner();
+    } else if (this.pending()) {
+      this.cancelPending();
+    } else if (this.text()) {
+      this.text.set('');
+    } else if (!this.cart.isEmpty() && confirm('¿Cancelar la venta en curso?')) {
+      this.cart.clear();
+    }
+  }
+
+  protected focusScanner(select = false): void {
+    const input = this.scanner().nativeElement;
+    input.focus();
+    if (select) input.select();
+  }
+
+  private showFlash(text: string): void {
+    clearTimeout(this.flashTimer);
+    this.flash.set(text);
+    this.flashTimer = setTimeout(() => this.flash.set(null), 4000);
+  }
+}

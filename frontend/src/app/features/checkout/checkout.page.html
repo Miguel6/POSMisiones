@@ -1,0 +1,98 @@
+@let s = summary();
+
+<main class="layout">
+  <!-- Detalle de la venta -->
+  <aside class="detail" aria-label="Detalle de la venta">
+    <div class="detail-head">
+      <span class="label">Detalle de la venta</span>
+      <span class="muted">{{ cart.unitCount() }} {{ cart.unitCount() === 1 ? 'unidad' : 'unidades' }}</span>
+    </div>
+    <ul class="items">
+      @for (l of cart.lines(); track l.id) {
+        <li>
+          <span class="qty">{{ l.qty }}×</span>
+          <span class="name">{{ l.name }}</span>
+          <span class="sub">{{ l.unitPriceCents * l.qty | money }}</span>
+        </li>
+      }
+    </ul>
+    <div class="detail-foot">
+      <div class="kv"><span>Cliente</span><strong>Consumidor final</strong></div>
+      <div class="kv"><span>Descuento</span><span>$ 0,00</span></div>
+      <div class="kv total"><span>Total</span><span class="total-value">{{ cart.totalCents() | money }}</span></div>
+    </div>
+  </aside>
+
+  <section class="pay">
+    <app-payment-method-picker [methods]="methods" [states]="methodStates()" (pick)="pick($event)" />
+
+    @if (flash(); as message) {
+      <div class="alert info" role="status">{{ message }}</div>
+    }
+
+    <div class="card">
+      <div class="card-head">Pagos de esta venta</div>
+      @for (p of otherPayments(); track p.id) {
+        <app-payment-line
+          [payment]="p"
+          [maxCents]="maxFor(p.id)"
+          [secondsLeft]="p.status === 'pending' ? secondsLeft(p.id) : null"
+          [devTools]="devTools"
+          (amountChange)="cart.updatePayment(p.id, { amountCents: $event })"
+          (referenceChange)="cart.updatePayment(p.id, { reference: $event || undefined })"
+          (remove)="cart.removePayment(p.id)"
+          (retryQr)="startQr(p.id)"
+          (useOtherMethod)="cart.removePayment(p.id); pick('cash')"
+          (simulate)="simulateQr(p.id, $event)"
+        />
+      }
+      <app-cash-tender
+        [tenderedCents]="cashTenderedCents()"
+        [appliedCents]="s.cashAppliedCents"
+        [dueCents]="cashDueCents()"
+        [suggestions]="cashSuggestions()"
+        (tenderedChange)="cart.setCashTendered($event)"
+      />
+    </div>
+
+    <!-- Zona fija abajo: no se mueve al agregar o quitar pagos. -->
+    <div class="footer">
+    <div class="totals">
+      <div class="box">
+        <div class="box-label">Pagado</div>
+        <div class="box-value">{{ s.paidCents | money }}</div>
+      </div>
+      <div class="box" [class.due]="s.remainingCents > 0" [class.done]="s.remainingCents === 0">
+        <div class="box-label">Falta cobrar</div>
+        <div class="box-value">{{ s.remainingCents | money }}</div>
+      </div>
+      <div class="box change" [class.zero]="s.changeCents === 0">
+        <div class="box-label">Vuelto</div>
+        <output class="change-value" aria-live="polite">{{ s.changeCents | money }}</output>
+      </div>
+    </div>
+
+    @if (error(); as message) {
+      <div class="alert error" role="alert">{{ message }}</div>
+    }
+
+    <div class="actions">
+      <app-receipt-type-selector [value]="cart.receiptType()" (valueChange)="cart.setReceiptType($event)" />
+      <button type="button" class="btn back" (click)="back()">Volver <kbd>Esc</kbd></button>
+      @if (s.complete) {
+        <button #confirmBtn type="button" class="btn confirm" [disabled]="submitting()" (click)="confirm()">
+          {{ submitting() ? 'Registrando…' : 'Confirmar venta' }} <kbd>Enter</kbd>
+        </button>
+      } @else {
+        <button type="button" class="btn confirm" disabled>
+          @if (s.pendingCents > 0 && s.remainingCents <= s.pendingCents) {
+            Esperando el QR…
+          } @else {
+            Faltan {{ s.remainingCents | money }}
+          }
+        </button>
+      }
+    </div>
+    </div>
+  </section>
+</main>

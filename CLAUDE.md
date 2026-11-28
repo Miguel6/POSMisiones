@@ -140,12 +140,37 @@ Para texto blanco usar grapefruit, `#2F6DB8` o dark-gray. Definir todo como vari
 ### Atajos de teclado
 | Pantalla | Teclas |
 |---|---|
-| Caja | F1 cobrar · F2 buscar · F3 cantidad · F4 descuento · F6 cliente/fiado · F8 quitar ítem · F9 en espera · F10 ingreso/egreso · F12 lista escolar · Esc cancelar · Alt+1..9 venta rápida |
+| Caja | F1 cobrar · F2 buscar · F3 cantidad · F4 descuento · F6 cliente/fiado · F8 quitar ítem · F9 en espera / retomar · F10 ingreso/egreso · F12 lista escolar · Esc cancelar · Alt+1..9 venta rápida · ↑↓ mover línea resaltada · + / − cantidad (con el lector vacío) |
 | Cobro | F1 efectivo · F2 débito · F3 crédito · F4 QR · F5 transferencia · F6 fiado · Enter confirmar · Esc volver |
 | Productos | F7 nuevo · Ctrl+S guardar |
 | Lector | `2*código` = cantidad 2; el input de código está **siempre enfocado** |
 
 Centralizar en un `HotkeyService`; nada de listeners globales sueltos por componente.
+Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Mac, Option+1 escribe "¡".
+
+### Caja (comportamiento)
+- **Un solo campo** para lector y búsqueda: código exacto → `findByBarcode()`; si no, sugerencias de
+  `CatalogService.search()` (↑↓ + Enter). Acepta `N*` o `Nx` como cantidad (`shared/utils/scan-input.ts`).
+- El foco **vuelve solo al lector** después de cada acción y si se hace clic en una zona vacía.
+- Antes de agregar se confirma con una barra (Enter / Esc): **variante** (teclas 1..9) y **stock insuficiente**
+  (se permite vender igual; el stock queda negativo hasta revisarlo).
+- La venta en curso vive en `CartService` (`core/sales/`), con id GUID generado al crearla, y se guarda en
+  localStorage (sobrevive a F5). Mismo producto + variante suma a la misma línea. Precio congelado al agregar.
+- Venta rápida: la lista de 9 productos la define la API (`GET /api/quick-sale`).
+
+### Cobro (reglas de plata)
+- Cálculo en `core/sales/payment-math.ts` (con tests): débito, crédito, QR y transferencia **no dan vuelto**
+  (no pueden superar lo que falta); el **efectivo cubre el resto** y el excedente es vuelto.
+  Los pagos pendientes (QR esperando) y rechazados no cuentan.
+- Un medio electrónico nuevo va por lo que el efectivo ya ingresado no cubre.
+- Confirmar solo con "Falta cobrar" en $ 0 y ningún QR pendiente.
+- A la API el efectivo va con lo **aplicado** (`amountCents`), más `tenderedCents` y `changeCents`:
+  la suma de pagos es exactamente el total (`buildSalePayload`).
+- Los pagos viven en la venta del `CartService`: Esc vuelve a la Caja sin perderlos.
+- `POST /api/sales` es idempotente por el GUID de la venta y descuenta stock como movimientos.
+- QR Mercado Pago: hoy simulado por el mock (`/api/payments/qr`, aprueba a los 6 s, vence a los 2 min;
+  en desarrollo hay botones "Simular"). La integración real va en el backend.
+- Al confirmar se vuelve a la Caja con "Venta registrada · Vuelto $ X" (vuelto en sunflower).
 
 ## Componentes Angular reutilizables
 

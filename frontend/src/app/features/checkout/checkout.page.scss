@@ -1,0 +1,317 @@
+:host {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+
+.layout {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 20px;
+  padding: 20px 24px;
+}
+
+.label,
+.card-head,
+.box-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dark-gray);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.muted {
+  font-size: 13px;
+  color: var(--dark-gray);
+}
+
+kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 55%);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+// ---------- Detalle ----------
+
+.detail {
+  flex: 1 1 340px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--light-gray-dark);
+  overflow: hidden;
+}
+
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--light-gray-dark);
+}
+
+.items {
+  flex: 1;
+  margin: 0;
+  padding: 6px 20px;
+  list-style: none;
+  overflow-y: auto;
+
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 9px 0;
+    border-bottom: 1px dashed var(--light-gray-dark);
+    font-size: 14px;
+  }
+}
+
+.qty {
+  min-width: 32px;
+  font-weight: 700;
+  color: var(--dark-gray);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+.sub {
+  font-weight: 600;
+}
+
+.detail-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 20px;
+  background: var(--light-gray);
+  font-size: 14px;
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  color: var(--dark-gray);
+
+  strong {
+    color: var(--text);
+  }
+
+  &.total {
+    align-items: baseline;
+    margin-top: 4px;
+    color: var(--text);
+    font-weight: 700;
+  }
+}
+
+.total-value {
+  font-size: 28px;
+  font-weight: 800;
+}
+
+// ---------- Cobro ----------
+
+/*
+ * Totales, comprobante y botones: siempre abajo y en el mismo lugar.
+ * margin-top: auto los empuja al fondo cuando hay pocos pagos;
+ * sticky los mantiene visibles cuando hay muchos y la página se desplaza.
+ */
+.footer {
+  margin-top: auto;
+  position: sticky;
+  bottom: 20px; // mismo margen que el layout: no se mueve aunque la página se desplace
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+  background: var(--light-gray);
+  // Tapa los 20 px de abajo para que lo que se desplaza no se vea por debajo.
+  box-shadow: 0 20px 0 var(--light-gray);
+}
+
+.pay {
+  flex: 999 1 600px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--light-gray-dark);
+  overflow: hidden;
+}
+
+.card-head {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--light-gray-dark);
+}
+
+.alert {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+
+  &.info {
+    background: #e0ecfb;
+    color: #1f4f8a;
+  }
+
+  &.error {
+    background: #fde4e7;
+    color: var(--text-red);
+  }
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.box {
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--light-gray-dark);
+
+  &.due {
+    background: #fdecee;
+
+    .box-label,
+    .box-value {
+      color: var(--text-red);
+    }
+  }
+
+  &.done {
+    background: #e3f2d3;
+
+    .box-label,
+    .box-value {
+      color: var(--text-green);
+    }
+  }
+
+  // Vuelto: sunflower, número grande (ver CLAUDE.md).
+  &.change {
+    background: var(--sunflower);
+    box-shadow: none;
+
+    .box-label {
+      color: #3d2e00;
+      font-weight: 800;
+    }
+
+    &.zero {
+      background: #fff1cc;
+    }
+  }
+}
+
+.box-value {
+  margin-top: 2px;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.change-value {
+  display: block;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .actions {
+    grid-template-columns: 1fr 1fr;
+
+    app-receipt-type-selector {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.btn {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--blue-jeans-dark);
+    outline-offset: 2px;
+  }
+}
+
+.back {
+  background: #fff;
+  color: var(--dark-gray-dark);
+  box-shadow: inset 0 0 0 1px var(--medium-gray);
+
+  kbd {
+    background: var(--light-gray-dark);
+  }
+}
+
+// Ancho fijo: el texto cambia ("Faltan…", "Confirmar venta") pero la fila no se mueve.
+.confirm {
+  width: 280px;
+  justify-content: center;
+  padding: 0 16px;
+  white-space: nowrap;
+  background: var(--grass-dark);
+  box-shadow: 0 4px 0 #6fa23a;
+  color: #1f2329;
+  font-size: 20px;
+  font-weight: 800;
+
+  &:disabled {
+    background: var(--light-gray-dark);
+    box-shadow: none;
+    color: var(--dark-gray);
+    font-size: 18px;
+    cursor: default;
+  }
+}
+
+@media (max-width: 600px) {
+  .layout {
+    padding: 16px;
+  }
+
+  .totals {
+    grid-template-columns: 1fr;
+  }
+}

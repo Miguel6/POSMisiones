@@ -1,0 +1,38 @@
+[
+  {
+    "productId": "p-008",
+    "label": "Fotocopia B/N"
+  },
+  {
+    "productId": "p-017",
+    "label": "Fotocopia color"
+  },
+  {
+    "productId": "p-018",
+    "label": "Impresión A4"
+  },
+  {
+    "productId": "p-001",
+    "label": "Coca-Cola 500"
+  },
+  {
+    "productId": "p-007",
+    "label": "Agua 500 ml"
+  },
+  {
+    "productId": "p-002",
+    "label": "Alfajor Jorgito"
+  },
+  {
+    "productId": "p-004",
+    "label": "Lapicera Bic"
+  },
+  {
+    "productId": "p-019",
+    "label": "Hoja Canson N°5"
+  },
+  {
+    "productId": "p-013",
+    "label": "Anillado"
+  }
+]

@@ -3,6 +3,9 @@ import { problem } from './http.js';
 import { getUsers, login } from './routes/auth.js';
 import { getCategories, getSuppliers } from './routes/catalog.js';
 import { createProduct, getProduct, listProducts, updateProduct } from './routes/products.js';
+import { createQr, getQr, simulateQr } from './routes/payments.js';
+import { getQuickSale } from './routes/quick-sale.js';
+import { createSale } from './routes/sales.js';
 import { getStore } from './routes/store.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -24,6 +27,11 @@ const routes = [
   ['GET', '/api/products/:id', getProduct],
   ['POST', '/api/products', createProduct],
   ['PUT', '/api/products/:id', updateProduct],
+  ['GET', '/api/quick-sale', getQuickSale],
+  ['POST', '/api/sales', createSale],
+  ['POST', '/api/payments/qr', createQr],
+  ['GET', '/api/payments/qr/:id', getQr],
+  ['POST', '/api/payments/qr/:id/simulate', simulateQr],
 ].map(([method, pattern, handler]) => ({ method, pattern, handler, match: compile(pattern) }));
 
 function compile(pattern) {

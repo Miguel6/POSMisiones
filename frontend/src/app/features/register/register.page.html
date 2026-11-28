@@ -1,0 +1,199 @@
+<main class="layout">
+  <section class="left">
+    <!-- Lector + buscador -->
+    <div class="scan-row">
+      <div class="scan-wrap">
+        <label class="scan">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14" />
+          </svg>
+          <span class="sr-only">Código de barras o nombre del producto</span>
+          <input
+            #scanner
+            type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="scan-suggestions"
+            [attr.aria-expanded]="suggestions().length > 0"
+            [attr.aria-activedescendant]="suggestions().length ? 'sug-' + highlight() : null"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Escaneá o escribí…  (2*código = cantidad 2)"
+            [value]="text()"
+            (input)="onInput(scanner.value)"
+            (keydown)="onKeydown($event)"
+            (blur)="onScannerBlur($event)"
+          />
+        </label>
+
+        @if (suggestions().length) {
+          <ul id="scan-suggestions" class="suggestions" role="listbox" aria-label="Productos encontrados">
+            @for (p of suggestions(); track p.id; let i = $index) {
+              <li
+                [id]="'sug-' + i"
+                role="option"
+                [attr.aria-selected]="i === highlight()"
+                [class.active]="i === highlight()"
+                (mousedown)="$event.preventDefault()"
+                (click)="pickSuggestion(p)"
+                (mouseenter)="highlight.set(i)"
+              >
+                <span class="dot" aria-hidden="true" [style.background]="'var(--' + (categoryById().get(p.categoryId)?.color ?? 'medium-gray') + '-dark)'"></span>
+                <span class="sug-text">
+                  <span class="sug-name">{{ p.name }}</span>
+                  <span class="sug-detail">
+                    {{ categoryById().get(p.categoryId)?.name }}
+                    @if (p.barcode) { · {{ p.barcode }} }
+                    @if (p.variants.length) { · {{ p.variants.length }} variantes }
+                  </span>
+                </span>
+                @if (p.stockStatus === 'out') {
+                  <span class="sug-stock out">Sin stock</span>
+                } @else if (p.stockStatus === 'low') {
+                  <span class="sug-stock low">{{ p.stock }} u.</span>
+                }
+                <span class="sug-price">{{ p.priceCents | money }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+      <button type="button" class="search-btn" (click)="focusScanner(true)">
+        <i class="pi pi-search" aria-hidden="true"></i> Buscar <kbd>F2</kbd>
+      </button>
+    </div>
+
+    <!-- Avisos -->
+    @if (noStock(); as p) {
+        <div class="bar warn" role="alert">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span class="bar-text">
+            <strong>{{ p.product.name }}{{ p.variant ? ' · ' + p.variant.name : '' }}</strong>
+            @if (p.available <= 0) {
+              figura sin stock ({{ p.available < 0 ? 0 : p.available }} u.).
+            } @else {
+              tiene {{ p.available }} u. disponibles y estás agregando {{ p.qty }}.
+            }
+            ¿La agregás igual?
+          </span>
+          <button type="button" class="bar-btn primary" (click)="confirmNoStock()">Agregar igual <kbd>Enter</kbd></button>
+          <button type="button" class="bar-btn" (click)="cancelPending()">Descartar <kbd>Esc</kbd></button>
+        </div>
+    }
+    @if (variantChoice(); as p) {
+        <div class="bar info" role="alert">
+          <i class="pi pi-th-large" aria-hidden="true"></i>
+          <span class="bar-text"><strong>{{ p.product.name }}</strong>: elegí la variante</span>
+          <div class="variants">
+            @for (v of p.product.variants; track v.id; let i = $index) {
+              <button type="button" class="bar-btn" [class.empty]="(v.stock ?? 0) <= 0" (click)="chooseVariant(v)">
+                <kbd>{{ i + 1 }}</kbd> {{ v.name }} <span class="v-stock">{{ v.stock ?? 0 }} u.</span>
+              </button>
+            }
+          </div>
+          <button type="button" class="bar-btn" (click)="cancelPending()">Cancelar <kbd>Esc</kbd></button>
+        </div>
+    }
+
+    @if (cart.lastCompleted(); as done) {
+      <div class="bar done" role="status">
+        <i class="pi pi-check-circle" aria-hidden="true"></i>
+        <span class="bar-text">Venta registrada · Total {{ done.totalCents | money }}</span>
+        @if (done.changeCents > 0) {
+          <span class="change">Vuelto <strong>{{ done.changeCents | money }}</strong></span>
+        }
+      </div>
+    }
+
+    @if (flash(); as message) {
+      <div class="bar error" role="alert">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <span class="bar-text">{{ message }}</span>
+      </div>
+    }
+
+    @if (catalogError(); as message) {
+      <div class="bar error" role="alert">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        <span class="bar-text">No se pudo cargar el catálogo: {{ message }}</span>
+      </div>
+    }
+
+    <!-- Carrito -->
+    <div class="cart">
+      @if (cart.isEmpty()) {
+        <div class="empty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3" />
+              <path d="M7 8v8M10 8v8M13 8v8M17 8v8" />
+            </svg>
+          </div>
+          <h2>{{ catalogLoading() ? 'Cargando productos…' : 'Escaneá un producto para empezar' }}</h2>
+          <p>
+            El lector ya está listo. También podés tocar un botón de venta rápida o buscar por nombre
+            con <kbd>F2</kbd>.
+          </p>
+          @if (cart.held().length) {
+            <button type="button" class="empty-btn" (click)="toggleHold()">
+              Retomar venta en espera ({{ cart.held().length }}) <kbd>F9</kbd>
+            </button>
+          }
+        </div>
+      } @else {
+        <app-cart-table
+          [lines]="cart.lines()"
+          [selectedId]="cart.selectedLineId()"
+          (lineSelect)="cart.select($event)"
+          (qtyChange)="cart.setQty($event.id, $event.qty)"
+          (lineRemove)="cart.remove($event)"
+          (editDone)="focusScanner()"
+        />
+        <div class="cart-foot">
+          <span>
+            {{ cart.lines().length }} {{ cart.lines().length === 1 ? 'artículo' : 'artículos' }} ·
+            {{ cart.unitCount() }} {{ cart.unitCount() === 1 ? 'unidad' : 'unidades' }}
+          </span>
+          <span>Último escaneado resaltado · <kbd>F3</kbd> cambia la cantidad</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <aside class="right">
+    <div class="card total-card">
+      <div class="total-head">
+        <span class="label">Total</span>
+        <span class="muted">{{ cart.isEmpty() ? 'Sin artículos' : 'Descuento $ 0,00' }}</span>
+      </div>
+      <output class="total" [class.zero]="cart.isEmpty()" aria-live="polite">{{ cart.totalCents() | money }}</output>
+      <div class="customer" title="Próximamente">
+        <i class="pi pi-user" aria-hidden="true"></i>
+        <span>Cliente: <strong>Consumidor final</strong></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="label">Venta rápida</span>
+      </div>
+      <app-quick-sale-grid [tiles]="tiles()" (tileSelect)="addTile($event)" />
+    </div>
+
+    <div class="spacer"></div>
+
+    <button type="button" class="pay" [disabled]="cart.isEmpty()" (click)="checkout()">
+      Cobrar
+      @if (!cart.isEmpty()) {
+        {{ cart.totalCents() | money }}
+      }
+      <kbd>F1</kbd>
+    </button>
+  </aside>
+</main>
+
+<app-shortcut-bar [shortcuts]="shortcuts()">
+  @if (cart.held().length) {
+    {{ cart.held().length }} {{ cart.held().length === 1 ? 'venta' : 'ventas' }} en espera
+  }
+</app-shortcut-bar>

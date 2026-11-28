@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ConnectionStatusComponent } from '../../shared/components/connection-status/connection-status.component';
+import { SyncService } from '../services/sync.service';
 import { AuthService } from '../auth/auth.service';
 import { StoreService } from '../config/store.service';
 
@@ -33,9 +34,21 @@ interface NavItem {
       </nav>
       <div class="spacer"></div>
       <app-connection-status />
-      <span class="user">{{ auth.session()?.user?.name }}</span>
+      <div class="who">
+        <span class="who-main">{{ who() }}</span>
+        <span class="who-sub">{{ shiftLine() }}</span>
+      </div>
       <button type="button" class="logout" (click)="logout()">Salir</button>
     </header>
+    @if (!sync.online()) {
+      <div class="offline" role="status">
+        <i class="pi pi-wifi" aria-hidden="true"></i>
+        <span>
+          Estás trabajando <strong>sin internet</strong>. Podés seguir armando ventas; lo que necesite
+          el servidor (guardar productos, cobrar) va a funcionar cuando vuelva la conexión.
+        </span>
+      </div>
+    }
     <router-outlet />
   `,
   styles: `
@@ -103,9 +116,29 @@ interface NavItem {
     .spacer {
       flex: 1;
     }
-    .user {
+    .who {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
       font-size: 13px;
+      line-height: 1.3;
+    }
+    .who-main {
       font-weight: 600;
+    }
+    .who-sub {
+      color: var(--medium-gray);
+      font-variant-numeric: tabular-nums;
+    }
+    .offline {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 24px;
+      background: #fff4d6;
+      border-bottom: 1px solid #f3dc9a;
+      color: var(--text-amber);
+      font-size: 14px;
     }
     .logout {
       height: 32px;
@@ -128,7 +161,35 @@ interface NavItem {
 export class AppShellComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  protected readonly store = inject(StoreService).info;
+  private readonly storeService = inject(StoreService);
+  protected readonly store = this.storeService.info;
+  protected readonly sync = inject(SyncService);
+  private readonly now = signal(new Date());
+
+  /** "Caja 1 · Lucía" */
+  protected readonly who = computed(() => {
+    const s = this.auth.session();
+    return s ? `Caja ${s.register} · ${s.user.name}` : '';
+  });
+
+  /** "Turno mañana · 12:24" */
+  protected readonly shiftLine = computed(() => {
+    const s = this.auth.session();
+    const { shifts, timeZone } = this.store();
+    const label = shifts.find((x) => x.value === s?.shift)?.label.toLowerCase() ?? '';
+    const time = this.now().toLocaleTimeString('es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone,
+    });
+    return label ? `Turno ${label} · ${time}` : time;
+  });
+
+  constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), 15_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+  }
 
   protected readonly nav: NavItem[] = [
     { path: '/register', label: 'Caja' },

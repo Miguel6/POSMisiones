@@ -1,0 +1,90 @@
+@let p = payment();
+@let m = info();
+
+<div
+  class="line"
+  [class.rejected]="p.status === 'rejected'"
+  [class.pending]="p.status === 'pending'"
+  [attr.role]="p.status === 'rejected' ? 'alert' : null"
+>
+  <span class="icon" aria-hidden="true" [style.--tint]="'var(--' + m.color + ')'">
+    <i class="pi" [class]="'pi ' + (p.status === 'rejected' ? 'pi-times' : m.icon)"></i>
+  </span>
+
+  <div class="text">
+    <div class="title">
+      {{ m.label }}
+      @if (p.status === 'rejected') { · rechazado }
+    </div>
+    <div class="sub">
+      @switch (p.status) {
+        @case ('pending') {
+          Esperando que el cliente pague · vence en {{ countdown() }}
+        }
+        @case ('rejected') {
+          {{ p.message ?? 'El pago fue rechazado. No se cobró nada al cliente.' }}
+        }
+        @default {
+          @if (p.method === 'qr') {
+            Operación {{ p.reference }}
+          } @else {
+            <label class="ref">
+              <span class="sr-only">Cupón u operación de {{ m.label }}</span>
+              <input
+                type="text"
+                [placeholder]="p.method === 'transfer' ? 'N.° de operación (opcional)' : 'Cupón del Posnet (opcional)'"
+                [value]="p.reference ?? ''"
+                (change)="referenceChange.emit($any($event.target).value.trim())"
+              />
+            </label>
+          }
+        }
+      }
+    </div>
+  </div>
+
+  @if (p.status === 'approved') {
+    <span class="badge ok">Aprobado</span>
+  } @else if (p.status === 'pending') {
+    <span class="badge wait"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Esperando</span>
+  }
+
+  @if (editable()) {
+    <label class="amount">
+      <span class="sr-only">Monto de {{ m.label }}</span>
+      <span aria-hidden="true">$</span>
+      <input
+        #amount
+        type="text"
+        inputmode="decimal"
+        [value]="format(p.amountCents)"
+        (change)="commitAmount(amount)"
+        (keydown.enter)="commitAmount(amount)"
+      />
+    </label>
+  } @else {
+    <span class="amount-static" [class.struck]="p.status === 'rejected'">{{ p.amountCents | money }}</span>
+  }
+
+  @if (p.status !== 'rejected') {
+    <button type="button" class="x" [attr.aria-label]="'Quitar pago ' + m.label" (click)="remove.emit()">
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+  }
+
+  @if (p.status === 'rejected') {
+    <div class="actions">
+      <button type="button" class="btn danger" (click)="retryQr.emit()">Generar QR de nuevo <kbd>F4</kbd></button>
+      <button type="button" class="btn outline" (click)="useOtherMethod.emit()">Cobrar con otro medio</button>
+      <button type="button" class="btn ghost" (click)="remove.emit()">Quitar pago</button>
+    </div>
+  }
+
+  @if (p.status === 'pending' && devTools()) {
+    <div class="actions dev">
+      <span>Mock:</span>
+      <button type="button" class="btn ghost" (click)="simulate.emit('approved')">Simular aprobado</button>
+      <button type="button" class="btn ghost" (click)="simulate.emit('rejected')">Simular rechazado</button>
+    </div>
+  }
+</div>

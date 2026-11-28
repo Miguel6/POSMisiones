@@ -24,6 +24,7 @@ Los JSON de `data/` se leen en cada request: editalos y se ven al recargar.
 | `categories.json` | categorías con color de la paleta y redondeo de precio (`roundTo` en pesos) |
 | `suppliers.json` | proveedores |
 | `products.json` | productos iniciales |
+| `quick-sale.json` | botones de venta rápida de la caja (Alt+1..9), en orden |
 
 Los productos se cargan **en memoria** al arrancar: lo que crees o edites desde la app se pierde
 al reiniciar el mock (o al tocar un archivo de `src/` o `data/`, que lo reinicia solo).
@@ -44,6 +45,15 @@ PINs de prueba: Lucía `1234` · Tomás `2345` · Dueño `9999`.
 | GET | `/api/products/:id` | un producto |
 | POST | `/api/products` | crea (solo Dueño) · el precio lo calcula la API |
 | PUT | `/api/products/:id` | edita · 403 si un Cajero cambia el precio · 409 si el código se repite |
+| GET | `/api/quick-sale` | `[{ productId, label }]` |
+| POST | `/api/sales` | registra la venta · 201 `created` · 200 `exists` si el id ya llegó (idempotente) · descuenta stock |
+| POST | `/api/payments/qr` | `{ saleId, amountCents }` → cobro QR pendiente |
+| GET | `/api/payments/qr/:id` | estado: `pending` → `approved` (a los 6 s) o `rejected` (vence a los 2 min) |
+| POST | `/api/payments/qr/:id/simulate` | `{ status: 'approved' \| 'rejected' }` — fuerza el resultado (desarrollo) |
+
+`MOCK_QR_AUTO_APPROVE_MS=0 npm start` desactiva la aprobación automática del QR (queda esperando hasta simularlo o vencer).
+
+Las ventas, los movimientos de stock y los QR también viven en memoria.
 
 Los endpoints de productos piden el token (`Authorization: Bearer …`) para crear y editar.
 
