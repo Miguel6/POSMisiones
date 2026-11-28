@@ -1,5 +1,5 @@
 import { Payment, PaymentMethod, PaymentStatus } from './cart.models';
-import { maxNonCashCents, suggestCashCents, summarizePayments } from './payment-math';
+import { maxNonCashCents, planElectronicPayment, suggestCashCents, summarizePayments } from './payment-math';
 
 let n = 0;
 const pay = (method: PaymentMethod, pesos: number, status: PaymentStatus = 'approved'): Payment => ({
@@ -76,6 +76,44 @@ describe('maxNonCashCents', () => {
   it('excluye el pago que se está editando', () => {
     const debit = pay('debit', 22_500);
     expect(maxNonCashCents(22_500 * 100, [debit], debit.id)).toBe(22_500 * 100);
+  });
+});
+
+describe('planElectronicPayment', () => {
+  const total = 6_600 * 100;
+
+  it('sin efectivo: va por todo', () => {
+    expect(planElectronicPayment(total, [])).toEqual({ amountCents: total, replacesCash: false });
+  });
+
+  it('efectivo parcial: va por lo que el efectivo no cubre', () => {
+    expect(planElectronicPayment(total, [pay('cash', 5_000)])).toEqual({ amountCents: 1_600 * 100, replacesCash: false });
+  });
+
+  it('efectivo justo: reemplaza al efectivo (no lo convierte en vuelto)', () => {
+    expect(planElectronicPayment(total, [pay('cash', 6_600)])).toEqual({ amountCents: total, replacesCash: true });
+  });
+
+  it('efectivo de más: también lo reemplaza', () => {
+    expect(planElectronicPayment(total, [pay('cash', 10_000)])).toEqual({ amountCents: total, replacesCash: true });
+  });
+
+  it('con otro pago electrónico: el reemplazo va por lo que ese no cubre', () => {
+    const ps = [pay('qr', 4_000), pay('cash', 2_600)];
+    expect(planElectronicPayment(total, ps)).toEqual({ amountCents: 2_600 * 100, replacesCash: true });
+  });
+
+  it('electrónicos ya cubren todo: nada', () => {
+    expect(planElectronicPayment(total, [pay('debit', 6_600)])).toEqual({ amountCents: 0, replacesCash: false });
+  });
+
+  it('el resultado nunca deja vuelto por un medio electrónico', () => {
+    const before = [pay('cash', 6_600)];
+    const plan = planElectronicPayment(total, before);
+    const after = [...(plan.replacesCash ? [] : before), pay('debit', plan.amountCents / 100)];
+    const s = summarizePayments(total, after);
+    expect(s.changeCents).toBe(0);
+    expect(s.complete).toBe(true);
   });
 });
 

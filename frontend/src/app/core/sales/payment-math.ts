@@ -60,6 +60,34 @@ export function maxNonCashCents(totalCents: number, payments: Payment[], exclude
   return Math.max(0, totalCents - sum(others));
 }
 
+export interface ElectronicPlan {
+  /** Monto del nuevo pago electrónico (0 = no hace falta). */
+  amountCents: number;
+  /** true si hay que quitar el efectivo: el cliente cambió de idea y paga todo con el medio nuevo. */
+  replacesCash: boolean;
+}
+
+/**
+ * Cuánto va en un pago electrónico nuevo (débito, crédito, QR, transferencia):
+ * - Si el efectivo ingresado cubre una parte, va por lo que el efectivo no cubre.
+ *   Falta $ 6.600 y recibieron $ 5.000 → débito $ 1.600.
+ * - Si el efectivo ya cubre todo, el medio nuevo **reemplaza** al efectivo y va por todo lo que
+ *   queda sin pagos electrónicos. Nunca se convierte el efectivo en "vuelto".
+ *   Falta $ 6.600 y recibieron $ 6.600 → se quita el efectivo, débito $ 6.600.
+ * - Si los pagos electrónicos ya cubren todo, no hace falta nada.
+ */
+export function planElectronicPayment(totalCents: number, payments: Payment[]): ElectronicPlan {
+  const max = maxNonCashCents(totalCents, payments);
+  if (max <= 0) return { amountCents: 0, replacesCash: false };
+
+  const cash = payments
+    .filter((p) => p.method === 'cash' && p.status === 'approved')
+    .reduce((s, p) => s + p.amountCents, 0);
+
+  if (cash >= max) return { amountCents: max, replacesCash: cash > 0 };
+  return { amountCents: max - cash, replacesCash: false };
+}
+
 /**
  * Montos sugeridos para "Recibido" en efectivo: el justo y redondeos hacia arriba
  * con billetes habituales. Ej.: falta $ 12.500 → justo, $ 13.000, $ 14.000, $ 15.000, $ 20.000.

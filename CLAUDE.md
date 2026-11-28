@@ -162,7 +162,9 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
 - Cálculo en `core/sales/payment-math.ts` (con tests): débito, crédito, QR y transferencia **no dan vuelto**
   (no pueden superar lo que falta); el **efectivo cubre el resto** y el excedente es vuelto.
   Los pagos pendientes (QR esperando) y rechazados no cuentan.
-- Un medio electrónico nuevo va por lo que el efectivo ya ingresado no cubre.
+- Un medio electrónico nuevo va por lo que el efectivo ya ingresado no cubre. Si el efectivo **ya cubría todo**,
+  el medio nuevo **reemplaza** al efectivo (se quita y se avisa): el efectivo nunca se convierte en "vuelto"
+  por agregar una tarjeta (`planElectronicPayment`).
 - Confirmar solo con "Falta cobrar" en $ 0 y ningún QR pendiente.
 - A la API el efectivo va con lo **aplicado** (`amountCents`), más `tenderedCents` y `changeCents`:
   la suma de pagos es exactamente el total (`buildSalePayload`).

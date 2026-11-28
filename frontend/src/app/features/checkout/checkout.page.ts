@@ -17,10 +17,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import { CatalogService } from '../../core/catalog/catalog.service';
 import { PaymentMethod } from '../../core/sales/cart.models';
 import { CartService } from '../../core/sales/cart.service';
-import { maxNonCashCents, suggestCashCents } from '../../core/sales/payment-math';
+import { maxNonCashCents, planElectronicPayment, suggestCashCents } from '../../core/sales/payment-math';
 import { SalesApiService, buildSalePayload } from '../../core/sales/sales-api.service';
 import { HotkeyService } from '../../core/services/hotkey.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+
+const formatMoney = (cents: number) => new MoneyPipe().transform(cents);
 import { apiErrorMessage } from '../../shared/utils/api-error';
 import { CashTenderComponent } from './components/cash-tender/cash-tender.component';
 import { PaymentLineComponent } from './components/payment-line/payment-line.component';
@@ -155,24 +157,30 @@ export class CheckoutPage {
 
   /** Débito, crédito o transferencia por lo que falta (sin vuelto). */
   private addElectronic(method: PaymentMethod): void {
-    const amount = this.amountForNewElectronic();
-    if (amount <= 0) {
-      this.showFlash('Ya está todo cubierto.');
-      return;
-    }
+    const amount = this.prepareElectronic(method);
+    if (amount <= 0) return;
     this.cart.addPayment({ method, amountCents: amount, status: 'approved' });
     this.focusConfirmOrCash();
   }
 
   /**
-   * Lo que falta cobrar sin contar el efectivo: si ya ingresaron efectivo y después eligen tarjeta,
-   * la tarjeta va por lo que el efectivo no cubre.
+   * Monto para un pago electrónico nuevo (ver `planElectronicPayment`).
+   * Si el efectivo ya cubría todo, el cliente cambió de idea: se quita el efectivo y se avisa.
    */
-  private amountForNewElectronic(): number {
-    const s = this.summary();
-    const remaining = this.cart.totalCents() - s.nonCashCents - s.pendingCents - s.cashTenderedCents;
-    const max = maxNonCashCents(this.cart.totalCents(), this.cart.payments());
-    return Math.max(0, Math.min(remaining > 0 ? remaining : max, max));
+  private prepareElectronic(method: PaymentMethod): number {
+    const plan = planElectronicPayment(this.cart.totalCents(), this.cart.payments());
+    if (plan.amountCents <= 0) {
+      this.showFlash('Ya está todo cubierto.');
+      return 0;
+    }
+    if (plan.replacesCash) {
+      const cash = this.cashTenderedCents();
+      this.cart.setCashTendered(0);
+      this.showFlash(
+        `Se quitó el efectivo (${formatMoney(cash)}): ahora va con ${methodInfo(method).label}.`,
+      );
+    }
+    return plan.amountCents;
   }
 
   protected maxFor(paymentId: string): number {
@@ -183,11 +191,8 @@ export class CheckoutPage {
 
   protected async startQr(replaceId?: string): Promise<void> {
     if (replaceId) this.cart.removePayment(replaceId);
-    const amount = this.amountForNewElectronic();
-    if (amount <= 0) {
-      this.showFlash('Ya está todo cubierto.');
-      return;
-    }
+    const amount = this.prepareElectronic('qr');
+    if (amount <= 0) return;
     try {
       const qr = await this.api.createQr(this.cart.sale().id, amount);
       const payment = this.cart.addPayment({
