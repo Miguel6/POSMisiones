@@ -106,9 +106,9 @@
     }
 
     @if (flash(); as message) {
-      <div class="bar error" role="alert">
-        <i class="pi pi-info-circle" aria-hidden="true"></i>
-        <span class="bar-text">{{ message }}</span>
+      <div class="bar" [class]="'bar ' + message.tone" [attr.role]="message.tone === 'error' ? 'alert' : 'status'">
+        <i class="pi" [class]="'pi ' + (message.tone === 'error' ? 'pi-exclamation-circle' : 'pi-info-circle')" aria-hidden="true"></i>
+        <span class="bar-text">{{ message.text }}</span>
       </div>
     }
 
@@ -135,7 +135,7 @@
             con <kbd>F2</kbd>.
           </p>
           @if (cart.held().length) {
-            <button type="button" class="empty-btn" (click)="toggleHold()">
+            <button type="button" class="empty-btn" (click)="openHeldSales()">
               Retomar venta en espera ({{ cart.held().length }}) <kbd>F9</kbd>
             </button>
           }

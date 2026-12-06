@@ -23,6 +23,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { apiErrorMessage } from '../../shared/utils/api-error';
 import { parseScanInput } from '../../shared/utils/scan-input';
 import { CartTableComponent } from './components/cart-table/cart-table.component';
+import { HeldSaleChoice, HeldSalesPickerComponent } from './components/held-sales-picker/held-sales-picker.component';
 import { QuickSaleEditorComponent } from './components/quick-sale-editor/quick-sale-editor.component';
 import { QuickSaleGridComponent } from './components/quick-sale-grid/quick-sale-grid.component';
 import { QuickSaleService, QuickSaleTile } from './services/quick-sale.service';
@@ -61,7 +62,8 @@ export class RegisterPage {
     const p = this.pending();
     return p?.kind === 'variant' ? p : null;
   });
-  protected readonly flash = signal<string | null>(null);
+/** Aviso temporal: `error` en rojo (algo salió mal), `info` en azul (confirmación de una acción). */
+  protected readonly flash = signal<{ text: string; tone: 'error' | 'info' } | null>(null);
 
   protected readonly tiles = this.quickSale.tiles;
   protected readonly quickSaleIsDefault = this.quickSale.isDefault;
@@ -297,13 +299,14 @@ export class RegisterPage {
     this.focusScanner();
   }
 
+  /** F9: con productos, pone la venta en espera; con la caja vacía, abre la lista para retomar. */
   protected toggleHold(): void {
     if (this.cart.isEmpty()) {
-      if (this.cart.resume()) this.flash.set(null);
-      else this.showFlash('No hay ventas en espera.');
+      if (this.cart.held().length) this.openHeldSales();
+      else this.showFlash('No hay ventas en espera.', 'info');
     } else {
       this.cart.hold();
-      this.showFlash('Venta puesta en espera. F9 para retomarla.');
+      this.showFlash('Venta puesta en espera. F9 para retomarla.', 'info');
     }
     this.focusScanner();
   }
@@ -325,6 +328,56 @@ export class RegisterPage {
     const input = this.scanner().nativeElement;
     input.focus();
     if (select) input.select();
+  }
+
+  /** Lista de ventas en espera: retomar una o descartarla (con confirmación). */
+  protected async openHeldSales(): Promise<void> {
+    while (this.cart.held().length) {
+      const sales = [...this.cart.held()].reverse(); // la más reciente primero
+      const choice = await this.dialogs
+        .create<HeldSaleChoice>()
+        .addTitle(sales.length === 1 ? '1 venta en espera' : `${sales.length} ventas en espera`)
+        .addDescription('Elegí con el número, o con ↑ ↓ y Enter. La más reciente está primero.')
+        .setTone('info')
+        .setIcon('pi-clock')
+        .setSize('lg')
+        .addComponent(HeldSalesPickerComponent, { sales })
+        .addCancel('Cerrar')
+        .open();
+
+      if (!choice) break;
+      if (choice.action === 'resume') {
+        this.cart.resume(choice.saleId);
+        this.flash.set(null);
+        break;
+      }
+      // Descartar: confirmar y volver a mostrar la lista con las que queden.
+      const sale = sales.find((s) => s.id === choice.saleId);
+      if (sale && (await this.confirmDiscard(sale))) {
+        this.cart.discardHeld(sale.id);
+        this.showFlash('Venta en espera descartada.', 'info');
+      }
+    }
+    this.focusScanner();
+  }
+
+  private confirmDiscard(sale: { lines: { name: string; qty: number; unitPriceCents: number }[] }): Promise<boolean | undefined> {
+    const total = sale.lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
+    const units = sale.lines.reduce((s, l) => s + l.qty, 0);
+    return this.dialogs
+      .create<boolean>()
+      .addTitle('¿Descartar la venta en espera?')
+      .addDescription('Se pierde lo que tenía cargado. No se registra ninguna venta.')
+      .setTone('danger')
+      .setIcon('pi-trash')
+      .setSize('sm')
+      .addDetail('Productos', `${units} ${units === 1 ? 'unidad' : 'unidades'}`)
+      .addDetail('Total', new MoneyPipe().transform(total), { strong: true })
+      // El foco en "Volver": un Enter apurado no descarta nada.
+      .addAction({ label: 'Volver', value: false, variant: 'secondary', hint: 'Esc', autofocus: true })
+      .addAction({ label: 'Descartar', value: true, variant: 'danger' })
+      .setDismissible(true, false)
+      .open();
   }
 
   /** "Editar" venta rápida: cada usuario configura sus propios botones. */
@@ -355,10 +408,10 @@ export class RegisterPage {
     try {
       if (choice === 'save') {
         await this.quickSale.save(draft);
-        this.showFlash('Venta rápida guardada.');
+        this.showFlash('Venta rápida guardada.', 'info');
       } else if (choice === 'reset') {
         await this.quickSale.reset();
-        this.showFlash('Volviste a la venta rápida predeterminada.');
+        this.showFlash('Volviste a la venta rápida predeterminada.', 'info');
       }
     } catch (err) {
       this.showFlash(`No se pudo guardar: ${apiErrorMessage(err)}`);
@@ -366,9 +419,9 @@ export class RegisterPage {
     this.focusScanner();
   }
 
-  private showFlash(text: string): void {
+  private showFlash(text: string, tone: 'error' | 'info' = 'error'): void {
     clearTimeout(this.flashTimer);
-    this.flash.set(text);
+    this.flash.set({ text, tone });
     this.flashTimer = setTimeout(() => this.flash.set(null), 4000);
   }
 }

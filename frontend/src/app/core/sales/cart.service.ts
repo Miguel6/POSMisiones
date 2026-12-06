@@ -111,7 +111,8 @@ export class CartService {
   /** F9: guarda la venta en curso para atender a otro cliente. */
   hold(): boolean {
     if (this.isEmpty()) return false;
-    this.state.update((s) => ({ current: newSale(), held: [...s.held, s.current] }));
+    const held: Sale = { ...this.state().current, heldAt: new Date().toISOString() };
+    this.state.update((s) => ({ current: newSale(), held: [...s.held, held] }));
     this._selectedLineId.set(null);
     return true;
   }
@@ -121,7 +122,8 @@ export class CartService {
     const { held } = this.state();
     const sale = saleId ? held.find((s) => s.id === saleId) : held.at(-1);
     if (!sale || !this.isEmpty()) return false;
-    this.state.set({ current: sale, held: held.filter((s) => s.id !== sale.id) });
+    const { heldAt: _, ...resumed } = sale;
+    this.state.set({ current: resumed, held: held.filter((s) => s.id !== sale.id) });
     this._selectedLineId.set(null);
     return true;
   }
@@ -178,9 +180,25 @@ export class CartService {
     this.state.update((s) => ({ ...s, current: fn(s.current) }));
   }
 
+  /**
+   * Descarta una venta en espera. No se puede si tiene pagos aprobados:
+   * esa plata ya está registrada y hay que retomar la venta para cobrarla.
+   */
+  discardHeld(saleId: string): boolean {
+    const sale = this.state().held.find((s) => s.id === saleId);
+    if (!sale || hasApprovedPayments(sale)) return false;
+    this.state.update((s) => ({ ...s, held: s.held.filter((x) => x.id !== saleId) }));
+    return true;
+  }
+
   private updateLines(fn: (lines: CartLine[]) => CartLine[]): void {
     this.state.update((s) => ({ ...s, current: { ...s.current, lines: fn(s.current.lines) } }));
   }
+}
+
+/** true si la venta tiene algún pago aprobado (efectivo recibido, tarjeta, QR cobrado…). */
+export function hasApprovedPayments(sale: Sale): boolean {
+  return sale.payments.some((p) => p.status === 'approved');
 }
 
 function lineId(productId: string, variantId: string | null): string {

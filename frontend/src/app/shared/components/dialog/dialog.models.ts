@@ -51,6 +51,19 @@ export interface DialogConfig<T> {
   size: DialogSize;
 }
 
+/**
+ * Lo inyecta un componente puesto con `addComponent()` para cerrar el modal desde adentro
+ * y devolver un valor a quien llamó `open()`:
+ *
+ * ```ts
+ * private readonly dialogRef = inject(DialogRef<string>);
+ * elegir(id: string) { this.dialogRef.close(id); }
+ * ```
+ */
+export abstract class DialogRef<T = unknown> {
+  abstract close(value?: T): void;
+}
+
 /** Un modal abierto: su configuración y cómo resolverlo. */
 export interface OpenDialog<T = unknown> {
   id: number;

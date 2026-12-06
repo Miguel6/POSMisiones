@@ -172,6 +172,13 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
   (se permite vender igual; el stock queda negativo hasta revisarlo).
 - La venta en curso vive en `CartService` (`core/sales/`), con id GUID generado al crearla, y se guarda en
   localStorage (sobrevive a F5). Mismo producto + variante suma a la misma línea. Precio congelado al agregar.
+- **Ventas en espera (F9):** con productos, F9 la guarda al instante. Con la caja vacía, F9 abre la lista
+  (`HeldSalesPickerComponent`, la más reciente primero): 1–9 o ↑↓ + Enter retoman; **F9 + Enter = la última**.
+  Descartar pide confirmación (foco en "Volver") y **no se permite si la venta tiene pagos aprobados**
+  (`hasApprovedPayments`): hay que retomarla y cobrarla.
+  Se guardan en la PC (hoy localStorage; en el paso offline, Dexie). **No usar Redis.** Si hace falta verlas desde
+  otra caja, sincronizarlas a una tabla SQL de borradores (`VentasEnEspera`), **separada de `Ventas`**
+  (una venta en espera no es una venta). El cierre de caja debería avisar si quedan ventas en espera.
 - Venta rápida: **cada usuario configura sus propios 9 botones** ("Editar" en la tarjeta → modal con
   `QuickSaleEditorComponent`: buscar, texto corto, reordenar, quitar). La API identifica al usuario por el token:
   `GET/PUT/DELETE /api/quick-sale`. Sin configuración propia se ven los predeterminados del local
@@ -203,6 +210,8 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
   `dialogs.create<T>().addTitle().addDescription().setTone().addDetail().addHighlight().addComponent()
   .addCancel().addAction({ label, value, variant, hint, autofocus }).open()` → `Promise<T | undefined>`.
   Usa `<dialog>` nativo (foco atrapado, Esc). Mientras hay un modal abierto, `HotkeyService` queda en pausa.
+  Un componente puesto con `addComponent()` cierra el modal y devuelve un valor inyectando `DialogRef`
+  (`inject(DialogRef).close(valor)`). En acciones destructivas, el `autofocus` va en el botón seguro.
   No usar `confirm()` / `alert()` del navegador.
 - **Genéricos:** `MoneyPipe`, `MoneyInputComponent` (`p-inputNumber` es-AR), `StatusBadgeComponent` (ok/warning/danger/info/neutral),
   `KpiCardComponent`, `AlertGroupComponent`, `MovementLedgerComponent` (kardex y cuenta corriente),

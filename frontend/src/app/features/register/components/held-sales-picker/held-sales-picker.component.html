@@ -1,0 +1,37 @@
+<ul class="list" aria-label="Ventas en espera">
+  @for (row of rows(); track row.sale.id) {
+    <li class="row">
+      <span class="key" aria-hidden="true">{{ row.key }}</span>
+      <div class="info">
+        <div class="top">
+          <span class="time">{{ row.time }}</span>
+          <span class="units">{{ row.units }} {{ row.units === 1 ? 'unidad' : 'unidades' }}</span>
+          @if (row.locked) {
+            <span class="paid" title="Tiene pagos cargados">con pagos</span>
+          }
+        </div>
+        <div class="preview">{{ row.preview }}</div>
+      </div>
+      <span class="total">{{ row.totalCents | money }}</span>
+      <button
+        type="button"
+        class="resume"
+        [attr.aria-keyshortcuts]="row.key <= 9 ? '' + row.key : null"
+        [attr.aria-label]="'Retomar venta de las ' + row.time + ', ' + (row.totalCents | money)"
+        (click)="resume(row.sale.id)"
+      >
+        Retomar
+      </button>
+      <button
+        type="button"
+        class="discard"
+        [disabled]="row.locked"
+        [title]="row.locked ? 'Tiene pagos cargados: retomala para cobrarla' : 'Descartar'"
+        [attr.aria-label]="'Descartar venta de las ' + row.time"
+        (click)="discard(row.sale.id)"
+      >
+        <i class="pi pi-trash" aria-hidden="true"></i>
+      </button>
+    </li>
+  }
+</ul>

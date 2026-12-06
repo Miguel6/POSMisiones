@@ -43,6 +43,8 @@ export interface Sale {
   lines: CartLine[];
   payments: Payment[];
   receiptType: ReceiptType;
+  /** Cuándo se puso en espera (F9), si está en espera. */
+  heldAt?: string;
 }
 
 /** Resumen de la última venta confirmada, para mostrar el vuelto al volver a la caja. */

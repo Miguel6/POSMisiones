@@ -44,7 +44,9 @@
 
     @if (c.content; as content) {
       <div class="content">
-        <ng-container *ngComponentOutlet="content.component; inputs: content.inputs ?? {}" />
+        <ng-container
+          *ngComponentOutlet="content.component; inputs: content.inputs ?? {}; injector: contentInjector()"
+        />
       </div>
     }
 

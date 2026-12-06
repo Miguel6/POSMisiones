@@ -1,4 +1,7 @@
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { DialogHostComponent } from './dialog-host.component';
+import { DialogRef } from './dialog.models';
 import { HotkeyService } from '../../../core/services/hotkey.service';
 import { DialogService } from './dialog.service';
 
@@ -48,6 +51,21 @@ describe('DialogService', () => {
     const { config } = dialogs.open()[0];
     expect(config.dismissValue).toBe(false);
     expect(config.actions[0].value).toBe(false);
+  });
+
+  it('un componente de adentro cierra el modal con DialogRef y devuelve su valor', async () => {
+    @Component({ selector: 'app-test-content', template: '' })
+    class TestContent {
+      readonly ref = inject<DialogRef<string>>(DialogRef);
+    }
+    const fixture = TestBed.createComponent(DialogHostComponent);
+    const result = dialogs.create<string>().addComponent(TestContent).open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const content = fixture.debugElement.query((d) => d.componentInstance instanceof TestContent);
+    (content.componentInstance as TestContent).ref.close('elegido');
+    expect(await result).toBe('elegido');
   });
 
   it('pausa los atajos mientras está abierto', async () => {

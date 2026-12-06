@@ -84,6 +84,42 @@ describe('CartService', () => {
     expect(cart.resume()).toBe(false);
   });
 
+  it('al poner en espera guarda la hora, y al retomar la saca', () => {
+    cart.add(coca);
+    cart.hold();
+    expect(cart.held()[0].heldAt).toBeTruthy();
+    cart.resume();
+    expect(cart.sale().heldAt).toBeUndefined();
+  });
+
+  it('retoma la venta elegida, no siempre la última', () => {
+    cart.add(coca);
+    const first = cart.sale().id;
+    cart.hold();
+    cart.add(alfajor);
+    cart.hold();
+    expect(cart.resume(first)).toBe(true);
+    expect(cart.lines()[0].productId).toBe('p-001');
+    expect(cart.held()).toHaveLength(1);
+  });
+
+  it('descarta una venta en espera sin pagos', () => {
+    cart.add(coca);
+    const id = cart.sale().id;
+    cart.hold();
+    expect(cart.discardHeld(id)).toBe(true);
+    expect(cart.held()).toHaveLength(0);
+  });
+
+  it('no descarta una venta en espera con pagos aprobados (no perder plata)', () => {
+    cart.add(coca);
+    cart.addPayment({ method: 'qr', amountCents: 230_000, status: 'approved' });
+    const id = cart.sale().id;
+    cart.hold();
+    expect(cart.discardHeld(id)).toBe(false);
+    expect(cart.held()).toHaveLength(1);
+  });
+
   it('limpiar genera una venta nueva', () => {
     cart.add(coca);
     const before = cart.sale().id;
