@@ -1,4 +1,4 @@
-import { PaymentMethod } from '../../core/sales/cart.models';
+import { PaymentMethod } from './cart.models';
 
 export interface PaymentMethodInfo {
   method: PaymentMethod;

@@ -14,8 +14,9 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { Product, Variant } from '../../core/catalog/catalog.models';
 import { CatalogService } from '../../core/catalog/catalog.service';
-import { NewCartLine } from '../../core/sales/cart.models';
+import { NewCartLine, Sale } from '../../core/sales/cart.models';
 import { CartService } from '../../core/sales/cart.service';
+import { methodInfo } from '../../core/sales/payment-methods';
 import { HotkeyService } from '../../core/services/hotkey.service';
 import { Shortcut, ShortcutBarComponent } from '../../shared/components/shortcut-bar/shortcut-bar.component';
 import { DialogService } from '../../shared/components/dialog/dialog.service';
@@ -319,9 +320,23 @@ export class RegisterPage {
       this.cancelPending();
     } else if (this.text()) {
       this.text.set('');
-    } else if (!this.cart.isEmpty() && confirm('¿Cancelar la venta en curso?')) {
-      this.cart.clear();
+    } else if (!this.cart.isEmpty()) {
+      this.cancelSale();
     }
+  }
+
+  /** Esc con productos: vaciar la venta en curso, previa confirmación. */
+  private async cancelSale(): Promise<void> {
+    const ok = await this.confirmDropSale(this.cart.sale(), {
+      title: '¿Cancelar la venta en curso?',
+      description: 'Se vacía el carrito. No se registra ninguna venta.',
+      confirmLabel: 'Cancelar venta',
+    });
+    if (ok) {
+      this.cart.clear();
+      this.showFlash('Venta cancelada.', 'info');
+    }
+    this.focusScanner();
   }
 
   protected focusScanner(select = false): void {
@@ -353,7 +368,14 @@ export class RegisterPage {
       }
       // Descartar: confirmar y volver a mostrar la lista con las que queden.
       const sale = sales.find((s) => s.id === choice.saleId);
-      if (sale && (await this.confirmDiscard(sale))) {
+      const ok =
+        sale &&
+        (await this.confirmDropSale(sale, {
+          title: '¿Descartar la venta en espera?',
+          description: 'Se pierde lo que tenía cargado. No se registra ninguna venta.',
+          confirmLabel: 'Descartar',
+        }));
+      if (sale && ok) {
         this.cart.discardHeld(sale.id);
         this.showFlash('Venta en espera descartada.', 'info');
       }
@@ -361,21 +383,42 @@ export class RegisterPage {
     this.focusScanner();
   }
 
-  private confirmDiscard(sale: { lines: { name: string; qty: number; unitPriceCents: number }[] }): Promise<boolean | undefined> {
+  /**
+   * Confirmación para tirar una venta sin registrarla (cancelar la actual o descartar una en espera).
+   * Muestra qué se pierde y, si había pagos cargados, los lista para que el cajero los devuelva.
+   * El foco queda en "Volver": un Enter apurado (o el lector) no borra nada.
+   */
+  private confirmDropSale(
+    sale: Sale,
+    text: { title: string; description: string; confirmLabel: string },
+  ): Promise<boolean | undefined> {
+    const money = new MoneyPipe();
     const total = sale.lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
     const units = sale.lines.reduce((s, l) => s + l.qty, 0);
-    return this.dialogs
+    const payments = sale.payments.filter((p) => p.status === 'approved');
+
+    const dialog = this.dialogs
       .create<boolean>()
-      .addTitle('¿Descartar la venta en espera?')
-      .addDescription('Se pierde lo que tenía cargado. No se registra ninguna venta.')
+      .addTitle(text.title)
+      .addDescription(
+        payments.length
+          ? `${text.description} Tenía pagos cargados: si ya se cobraron, hay que devolvérselos al cliente.`
+          : text.description,
+      )
       .setTone('danger')
       .setIcon('pi-trash')
       .setSize('sm')
-      .addDetail('Productos', `${units} ${units === 1 ? 'unidad' : 'unidades'}`)
-      .addDetail('Total', new MoneyPipe().transform(total), { strong: true })
-      // El foco en "Volver": un Enter apurado no descarta nada.
+      .addDetail('Productos', `${units} ${units === 1 ? 'unidad' : 'unidades'}`);
+
+    for (const p of payments) {
+      const label = p.method === 'cash' ? 'Efectivo recibido' : methodInfo(p.method).label;
+      dialog.addDetail(label, money.transform(p.amountCents));
+    }
+
+    return dialog
+      .addDetail('Total', money.transform(total), { strong: true })
       .addAction({ label: 'Volver', value: false, variant: 'secondary', hint: 'Esc', autofocus: true })
-      .addAction({ label: 'Descartar', value: true, variant: 'danger' })
+      .addAction({ label: text.confirmLabel, value: true, variant: 'danger' })
       .setDismissible(true, false)
       .open();
   }

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { Payment } from '../../../../core/sales/cart.models';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { formatCentsForInput, parseMoneyToCents } from '../../../../shared/utils/money';
-import { methodInfo } from '../../payment-methods';
+import { methodInfo } from '../../../../core/sales/payment-methods';
 
 /** Un pago que no es efectivo: débito, crédito, transferencia o QR (con sus estados). */
 @Component({

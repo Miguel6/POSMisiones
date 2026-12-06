@@ -32,7 +32,7 @@ import {
   PaymentMethodPickerComponent,
 } from './components/payment-method-picker/payment-method-picker.component';
 import { ReceiptTypeSelectorComponent } from './components/receipt-type-selector/receipt-type-selector.component';
-import { PAYMENT_METHODS, methodInfo } from './payment-methods';
+import { PAYMENT_METHODS, methodInfo } from '../../core/sales/payment-methods';
 
 /** Cada cuánto se consulta el estado de un QR pendiente. */
 const QR_POLL_MS = 1500;

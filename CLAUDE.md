@@ -212,6 +212,9 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
   Usa `<dialog>` nativo (foco atrapado, Esc). Mientras hay un modal abierto, `HotkeyService` queda en pausa.
   Un componente puesto con `addComponent()` cierra el modal y devuelve un valor inyectando `DialogRef`
   (`inject(DialogRef).close(valor)`). En acciones destructivas, el `autofocus` va en el botón seguro.
+  Todo cierre pasa por `DialogComponent.finish()`: primero cierra el `<dialog>` nativo y después resuelve
+  `open()`. Si no, el código que espera el resultado hace `focus()` sobre una página todavía inerte y falla.
+  Para tirar una venta sin registrarla (cancelar con Esc o descartar una en espera) se usa `confirmDropSale()`.
   No usar `confirm()` / `alert()` del navegador.
 - **Genéricos:** `MoneyPipe`, `MoneyInputComponent` (`p-inputNumber` es-AR), `StatusBadgeComponent` (ok/warning/danger/info/neutral),
   `KpiCardComponent`, `AlertGroupComponent`, `MovementLedgerComponent` (kardex y cuenta corriente),

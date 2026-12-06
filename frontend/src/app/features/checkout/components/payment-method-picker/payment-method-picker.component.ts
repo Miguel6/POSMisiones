@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { PaymentMethod } from '../../../../core/sales/cart.models';
-import { PaymentMethodInfo } from '../../payment-methods';
+import { PaymentMethodInfo } from '../../../../core/sales/payment-methods';
 
 export type MethodState = 'idle' | 'in-use' | 'pending' | 'rejected';
 

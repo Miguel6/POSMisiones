@@ -40,8 +40,7 @@ export class DialogComponent {
 
   /** Le da al componente de adentro un `DialogRef` para cerrar este modal. */
   protected readonly contentInjector = computed(() => {
-    const dialog = this.dialog();
-    const ref: DialogRef = { close: (value?: unknown) => dialog.close(value) };
+    const ref: DialogRef = { close: (value?: unknown) => this.finish(value) };
     return Injector.create({ providers: [{ provide: DialogRef, useValue: ref }], parent: this.injector });
   });
 
@@ -57,19 +56,32 @@ export class DialogComponent {
   }
 
   protected choose(value: unknown): void {
-    this.dialog().close(value);
+    this.finish(value);
   }
 
   /** Esc: el navegador dispara "cancel". */
   protected onCancel(e: Event): void {
     e.preventDefault();
-    if (this.config().dismissible) this.dialog().close(this.config().dismissValue);
+    if (this.config().dismissible) this.finish(this.config().dismissValue);
   }
 
   /** Clic en el fondo (el propio <dialog>, fuera de la caja). */
   protected onBackdrop(e: MouseEvent): void {
     if (e.target === this.el().nativeElement && this.config().dismissible) {
-      this.dialog().close(this.config().dismissValue);
+      this.finish(this.config().dismissValue);
     }
+  }
+
+  /**
+   * Todo cierre pasa por acá. Primero se cierra el <dialog> nativo: así la página deja de estar
+   * inerte en el acto y el navegador devuelve el foco a donde estaba antes de abrir (el lector,
+   * en la Caja). Recién después se resuelve `open()`: si el código que esperaba hace `focus()`,
+   * ya funciona. Si se resolviera antes, el <dialog> seguiría abierto hasta el próximo render
+   * y ese `focus()` fallaría en silencio.
+   */
+  private finish(value: unknown): void {
+    const el = this.el().nativeElement;
+    if (el.open) el.close();
+    this.dialog().close(value);
   }
 }
