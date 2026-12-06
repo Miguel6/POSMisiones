@@ -1,0 +1,10 @@
+{
+  "u-tomas": [
+    { "productId": "p-001", "label": "Coca 500" },
+    { "productId": "p-010", "label": "Sprite 1,5" },
+    { "productId": "p-007", "label": "Agua 500" },
+    { "productId": "p-006", "label": "Marlboro" },
+    { "productId": "p-002", "label": "Jorgito" },
+    { "productId": "p-009", "label": "Beldent" }
+  ]
+}

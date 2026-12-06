@@ -11,15 +11,19 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { AuthService } from '../../core/auth/auth.service';
 import { Product, Variant } from '../../core/catalog/catalog.models';
 import { CatalogService } from '../../core/catalog/catalog.service';
 import { NewCartLine } from '../../core/sales/cart.models';
 import { CartService } from '../../core/sales/cart.service';
 import { HotkeyService } from '../../core/services/hotkey.service';
 import { Shortcut, ShortcutBarComponent } from '../../shared/components/shortcut-bar/shortcut-bar.component';
+import { DialogService } from '../../shared/components/dialog/dialog.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { apiErrorMessage } from '../../shared/utils/api-error';
 import { parseScanInput } from '../../shared/utils/scan-input';
 import { CartTableComponent } from './components/cart-table/cart-table.component';
+import { QuickSaleEditorComponent } from './components/quick-sale-editor/quick-sale-editor.component';
 import { QuickSaleGridComponent } from './components/quick-sale-grid/quick-sale-grid.component';
 import { QuickSaleService, QuickSaleTile } from './services/quick-sale.service';
 
@@ -41,6 +45,8 @@ export class RegisterPage {
   protected readonly cart = inject(CartService);
   private readonly catalog = inject(CatalogService);
   private readonly quickSale = inject(QuickSaleService);
+  private readonly dialogs = inject(DialogService);
+  private readonly auth = inject(AuthService);
   private readonly hotkeys = inject(HotkeyService);
   private readonly router = inject(Router);
 
@@ -58,6 +64,7 @@ export class RegisterPage {
   protected readonly flash = signal<string | null>(null);
 
   protected readonly tiles = this.quickSale.tiles;
+  protected readonly quickSaleIsDefault = this.quickSale.isDefault;
   protected readonly catalogLoading = this.catalog.loading;
   protected readonly catalogError = this.catalog.error;
 
@@ -318,6 +325,45 @@ export class RegisterPage {
     const input = this.scanner().nativeElement;
     input.focus();
     if (select) input.select();
+  }
+
+  /** "Editar" venta rápida: cada usuario configura sus propios botones. */
+  protected async editQuickSale(): Promise<void> {
+    let draft = this.quickSale.slots();
+    const name = this.auth.session()?.user.name ?? '';
+    const dialog = this.dialogs
+      .create<'save' | 'reset'>()
+      .addTitle(`Venta rápida de ${name}`)
+      .addDescription(
+        'Elegí hasta 9 productos para Alt+1 … Alt+9. Solo cambia tus botones: los demás usuarios tienen los suyos.',
+      )
+      .setTone('info')
+      .setIcon('pi-th-large')
+      .setSize('lg')
+      .addComponent(QuickSaleEditorComponent, {
+        initial: draft,
+        onChange: (slots: typeof draft) => (draft = slots),
+      });
+    if (!this.quickSaleIsDefault()) {
+      dialog.addAction({ label: 'Restaurar predeterminados', value: 'reset', variant: 'ghost' });
+    }
+    const choice = await dialog
+      .addCancel()
+      .addAction({ label: 'Guardar', value: 'save', variant: 'primary' })
+      .open();
+
+    try {
+      if (choice === 'save') {
+        await this.quickSale.save(draft);
+        this.showFlash('Venta rápida guardada.');
+      } else if (choice === 'reset') {
+        await this.quickSale.reset();
+        this.showFlash('Volviste a la venta rápida predeterminada.');
+      }
+    } catch (err) {
+      this.showFlash(`No se pudo guardar: ${apiErrorMessage(err)}`);
+    }
+    this.focusScanner();
   }
 
   private showFlash(text: string): void {

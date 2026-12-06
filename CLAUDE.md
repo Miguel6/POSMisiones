@@ -172,7 +172,10 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
   (se permite vender igual; el stock queda negativo hasta revisarlo).
 - La venta en curso vive en `CartService` (`core/sales/`), con id GUID generado al crearla, y se guarda en
   localStorage (sobrevive a F5). Mismo producto + variante suma a la misma línea. Precio congelado al agregar.
-- Venta rápida: la lista de 9 productos la define la API (`GET /api/quick-sale`).
+- Venta rápida: **cada usuario configura sus propios 9 botones** ("Editar" en la tarjeta → modal con
+  `QuickSaleEditorComponent`: buscar, texto corto, reordenar, quitar). La API identifica al usuario por el token:
+  `GET/PUT/DELETE /api/quick-sale`. Sin configuración propia se ven los predeterminados del local
+  (`isDefault: true`); "Restaurar predeterminados" borra la propia. Al cambiar de usuario se vuelven a pedir.
 
 ### Cobro (reglas de plata)
 - Cálculo en `core/sales/payment-math.ts` (con tests): débito, crédito, QR y transferencia **no dan vuelto**

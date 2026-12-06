@@ -170,12 +170,19 @@ h2 {
   line-height: 1.1;
 }
 
+// Botones siempre visibles: si el contenido es más alto que la pantalla, se desplaza el contenido
+// y los botones quedan fijos abajo (sticky dentro del <dialog>, que es el que tiene el scroll).
 footer {
+  position: sticky;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 6px;
+  margin: 6px -24px -24px;
+  padding: 14px 24px 24px;
+  background: #fff;
+  border-top: 1px solid var(--light-gray-dark);
 }
 
 .btn {

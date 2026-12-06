@@ -1,0 +1,97 @@
+<div class="add">
+  <label class="search" [class.disabled]="full()">
+    <i class="pi pi-search" aria-hidden="true"></i>
+    <span class="sr-only">Agregar producto</span>
+    <input
+      #searchInput
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-controls="qs-suggestions"
+      [attr.aria-expanded]="suggestions().length > 0"
+      [attr.aria-activedescendant]="suggestions().length ? 'qs-sug-' + highlight() : null"
+      autocomplete="off"
+      spellcheck="false"
+      [disabled]="full()"
+      [placeholder]="full() ? 'Ya tenés los ' + max + ' botones: quitá uno para agregar otro' : 'Agregar producto: nombre o código…'"
+      [value]="search()"
+      (input)="search.set(searchInput.value); highlight.set(0)"
+      (keydown)="onSearchKeydown($event)"
+    />
+  </label>
+
+  @if (suggestions().length) {
+    <ul id="qs-suggestions" class="suggestions" role="listbox" aria-label="Productos encontrados">
+      @for (p of suggestions(); track p.id; let i = $index) {
+        <li
+          [id]="'qs-sug-' + i"
+          role="option"
+          [attr.aria-selected]="i === highlight()"
+          [class.active]="i === highlight()"
+          (mousedown)="$event.preventDefault()"
+          (click)="add(p)"
+          (mouseenter)="highlight.set(i)"
+        >
+          <span class="dot" aria-hidden="true" [style.background]="'var(--' + (colorOf().get(p.categoryId) ?? 'medium-gray') + '-dark)'"></span>
+          <span class="sug-name">{{ p.name }}</span>
+          <span class="sug-price">{{ p.priceCents | money: true }}</span>
+        </li>
+      }
+    </ul>
+  }
+</div>
+
+<!--
+  Arrastrar y soltar con la agarradera (⠿). La vista previa se dibuja dentro de la lista ("parent"):
+  el modal es un <dialog> nativo y lo que se agregue al final del body quedaría detrás de él.
+-->
+<ol
+  class="slots"
+  aria-label="Botones de venta rápida"
+  cdkDropList
+  cdkDropListLockAxis="y"
+  [cdkDropListData]="draft()"
+  (cdkDropListDropped)="drop($event)"
+>
+  @for (slot of draft(); track slot.productId; let i = $index; let first = $first; let last = $last) {
+    @let product = productById().get(slot.productId);
+    <li class="slot" cdkDrag cdkDragPreviewContainer="parent">
+      <span class="handle" cdkDragHandle title="Arrastrar para reordenar" aria-hidden="true">
+        <i class="pi pi-bars"></i>
+      </span>
+      <!-- Hueco donde va a caer. Se declara acá pero el CDK lo muestra en la lista, en lugar de la fila. -->
+      <div class="placeholder" *cdkDragPlaceholder></div>
+      <span class="key">Alt {{ i + 1 }}</span>
+      <span class="dot" aria-hidden="true" [style.background]="'var(--' + (colorOf().get(product?.categoryId ?? '') ?? 'medium-gray') + '-dark)'"></span>
+      <div class="text">
+        <label>
+          <span class="sr-only">Texto del botón Alt {{ i + 1 }}</span>
+          <input
+            #labelInput
+            type="text"
+            [attr.maxlength]="maxLabel"
+            [placeholder]="product?.name ?? ''"
+            [value]="slot.label"
+            (input)="setLabel(i, labelInput.value)"
+          />
+        </label>
+        <span class="product">{{ product?.name }} · {{ product?.priceCents ?? 0 | money: true }}</span>
+      </div>
+      <div class="tools">
+        <button type="button" [disabled]="first" [attr.aria-label]="'Subir ' + product?.name" (click)="move(i, -1)">
+          <i class="pi pi-arrow-up" aria-hidden="true"></i>
+        </button>
+        <button type="button" [disabled]="last" [attr.aria-label]="'Bajar ' + product?.name" (click)="move(i, 1)">
+          <i class="pi pi-arrow-down" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="x" [attr.aria-label]="'Quitar ' + product?.name" (click)="remove(i)">
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+      </div>
+    </li>
+  } @empty {
+    <li class="empty">Sin botones. Buscá un producto arriba para agregar el primero.</li>
+  }
+</ol>
+
+<p class="hint">{{ draft().length }} de {{ max }} · El texto del botón es opcional: si lo dejás vacío se usa el nombre del producto.</p>

@@ -175,7 +175,13 @@
 
     <div class="card">
       <div class="card-head">
-        <span class="label">Venta rápida</span>
+        <span class="label">
+          Venta rápida
+          @if (!quickSaleIsDefault()) {
+            <span class="own">· tuya</span>
+          }
+        </span>
+        <button type="button" class="link-btn" (click)="editQuickSale()">Editar</button>
       </div>
       <app-quick-sale-grid [tiles]="tiles()" (tileSelect)="addTile($event)" />
     </div>

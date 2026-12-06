@@ -24,7 +24,8 @@ Los JSON de `data/` se leen en cada request: editalos y se ven al recargar.
 | `categories.json` | categorías con color de la paleta y redondeo de precio (`roundTo` en pesos) |
 | `suppliers.json` | proveedores |
 | `products.json` | productos iniciales |
-| `quick-sale.json` | botones de venta rápida de la caja (Alt+1..9), en orden |
+| `quick-sale.json` | botones de venta rápida **predeterminados** del local (Alt+1..9), en orden |
+| `quick-sale-users.json` | botones propios por usuario (arranque; lo que guarden desde la app vive en memoria) |
 
 Los productos se cargan **en memoria** al arrancar: lo que crees o edites desde la app se pierde
 al reiniciar el mock (o al tocar un archivo de `src/` o `data/`, que lo reinicia solo).
@@ -45,7 +46,9 @@ PINs de prueba: Lucía `1234` · Tomás `2345` · Dueño `9999`.
 | GET | `/api/products/:id` | un producto |
 | POST | `/api/products` | crea (solo Dueño) · el precio lo calcula la API |
 | PUT | `/api/products/:id` | edita · 403 si un Cajero cambia el precio · 409 si el código se repite |
-| GET | `/api/quick-sale` | `[{ productId, label }]` |
+| GET | `/api/quick-sale` | `{ items: [{ productId, label }], isDefault }` del usuario del token |
+| PUT | `/api/quick-sale` | `{ items }` → guarda los botones del usuario (máx. 9, sin repetir) |
+| DELETE | `/api/quick-sale` | el usuario vuelve a los predeterminados |
 | POST | `/api/sales` | registra la venta · 201 `created` · 200 `exists` si el id ya llegó (idempotente) · descuenta stock |
 | POST | `/api/payments/qr` | `{ saleId, amountCents }` → cobro QR pendiente |
 | GET | `/api/payments/qr/:id` | estado: `pending` → `approved` (a los 6 s) o `rejected` (vence a los 2 min) |

@@ -1,0 +1,244 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--blue-jeans-dark);
+  color: var(--text-blue);
+
+  &.disabled {
+    box-shadow: inset 0 0 0 1px var(--medium-gray);
+    color: var(--dark-gray);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    font-size: 16px;
+    color: var(--text);
+  }
+}
+
+.suggestions {
+  margin: 6px 0 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--light-gray-dark);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+
+    &.active {
+      background: #eef5fd;
+    }
+  }
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.sug-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.sug-price {
+  font-weight: 700;
+}
+
+.slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--light-gray);
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+
+  & + .slot {
+    border-top: 1px solid var(--light-gray-dark);
+  }
+}
+
+.handle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 36px;
+  color: var(--medium-gray-dark);
+  cursor: grab;
+  touch-action: none;
+
+  &:hover {
+    color: var(--dark-gray-dark);
+  }
+}
+
+// ---------- Arrastrar y soltar ----------
+
+// Lo que se arrastra (se dibuja dentro de la lista, ver el template).
+.slot.cdk-drag-preview {
+  border-radius: 10px;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px var(--blue-jeans-dark),
+    0 12px 24px rgb(43 48 56 / 25%);
+  cursor: grabbing;
+}
+
+// El hueco donde va a caer.
+.placeholder {
+  height: 52px;
+  margin: 2px 0;
+  border: 2px dashed var(--blue-jeans);
+  border-radius: 10px;
+  background: #eef5fd;
+}
+
+// Las demás filas se corren con animación.
+.slots.cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.slot.cdk-drag-animating {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.key {
+  flex: none;
+  width: 46px;
+  padding: 3px 0;
+  border-radius: 6px;
+  background: var(--dark-gray-dark);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  input {
+    width: 100%;
+    height: 32px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--medium-gray);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+
+    &::placeholder {
+      font-weight: 500;
+      color: var(--medium-gray-dark);
+    }
+
+    &:focus {
+      outline: none;
+      box-shadow: inset 0 0 0 2px var(--blue-jeans-dark);
+    }
+  }
+}
+
+.product {
+  font-size: 12px;
+  color: var(--dark-gray);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tools {
+  display: flex;
+  gap: 2px;
+
+  button {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dark-gray-dark);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--light-gray-dark);
+    }
+
+    &:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    &.x:hover {
+      background: #fdecee;
+      color: var(--text-red);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--blue-jeans-dark);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.empty {
+  padding: 18px;
+  text-align: center;
+  color: var(--dark-gray);
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dark-gray);
+}
