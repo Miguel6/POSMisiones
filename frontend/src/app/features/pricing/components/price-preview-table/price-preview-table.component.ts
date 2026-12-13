@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { InfoTipComponent } from '../../../../shared/components/info-tip/info-tip.component';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { PreviewRow, ReviewFlag } from '../../bulk-price-preview';
 
@@ -7,13 +8,14 @@ const FLAG_TEXT: Record<ReviewFlag, string> = {
   same: 'El redondeo deja el precio igual',
   opposite: 'Por el redondeo, el precio va en sentido contrario',
   'below-cost': 'El precio queda por debajo del costo',
+  'non-positive': 'Queda en $ 0 o menos: destildalo o cambiá el monto',
 };
 
 /** Cómo quedaría cada producto. Cada fila se puede excluir del aumento. */
 @Component({
   selector: 'app-price-preview-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, DecimalPipe],
+  imports: [MoneyPipe, DecimalPipe, InfoTipComponent],
   templateUrl: './price-preview-table.component.html',
   styleUrl: './price-preview-table.component.scss',
 })

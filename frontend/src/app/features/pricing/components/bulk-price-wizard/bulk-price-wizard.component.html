@@ -112,45 +112,113 @@
     <label class="mode" [class.on]="mode() === 'cost'">
       <input type="radio" name="bp-mode" [checked]="mode() === 'cost'" (change)="mode.set('cost')" />
       <span>
-        <strong>Sube el costo</strong> y el precio se recalcula con el margen de cada producto
-        <span class="mode-hint">Usalo cuando llega la lista nueva del proveedor</span>
+        <strong>{{ verb() }} el costo</strong> y el precio se recalcula con el margen de cada producto
+        <span class="mode-hint">
+          {{ direction() === 'up' ? 'Usalo cuando llega la lista nueva del proveedor' : 'Usalo cuando el proveedor baja su lista' }}
+        </span>
       </span>
     </label>
     <label class="mode" [class.on]="mode() === 'price'">
       <input type="radio" name="bp-mode" [checked]="mode() === 'price'" (change)="mode.set('price')" />
       <span>
-        <strong>Sube solo el precio final</strong>
-        <span class="mode-hint">El costo queda igual y el margen aumenta</span>
+        <strong>{{ verb() }} solo el precio final</strong>
+        <span class="mode-hint">
+          {{ direction() === 'up' ? 'El costo queda igual y el margen aumenta' : 'El costo queda igual y el margen se achica (ofertas, liquidaciones)' }}
+        </span>
       </span>
     </label>
   </div>
 
-  <!-- 3 · Porcentaje y 4 · Redondeo -->
-  <div class="grid-2">
+  <!-- 3 · Cuánto (subir/bajar, % o $) y 4 · Redondeo -->
+  <div class="stack">
     <div class="step">
-      <label class="step-title" for="bp-pct">3 · Porcentaje</label>
-      <span class="pct" [class.invalid]="pctError()">
-        <input
-          #pctInput
-          id="bp-pct"
-          type="text"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="0"
-          [value]="pctText()"
-          (input)="pctText.set(pctInput.value)"
-        />
-        <span aria-hidden="true">%</span>
-      </span>
-      <div class="quick">
-        @for (q of quickPcts; track q) {
-          <button type="button" [class.on]="pctText() === '' + q" (click)="setQuickPct(q)">+{{ q }}</button>
-        }
+      <label class="step-title" for="bp-pct">3 · Cuánto</label>
+      <div class="toggles">
+        <div class="direction" role="radiogroup" aria-label="Subir o bajar">
+          <button
+            type="button"
+            role="radio"
+            class="up"
+            [class.on]="direction() === 'up'"
+            [attr.aria-checked]="direction() === 'up'"
+            (click)="direction.set('up')"
+          >
+            <i class="pi pi-arrow-up" aria-hidden="true"></i> Subir
+          </button>
+          <button
+            type="button"
+            role="radio"
+            class="down"
+            [class.on]="direction() === 'down'"
+            [attr.aria-checked]="direction() === 'down'"
+            (click)="direction.set('down')"
+          >
+            <i class="pi pi-arrow-down" aria-hidden="true"></i> Bajar
+          </button>
+        </div>
+        <div class="direction kind" role="radiogroup" aria-label="Porcentaje o monto fijo">
+          <button
+            type="button"
+            role="radio"
+            [class.on]="kind() === 'percent'"
+            [attr.aria-checked]="kind() === 'percent'"
+            aria-label="Porcentaje"
+            title="Porcentaje"
+            (click)="setKind('percent')"
+          >
+            %
+          </button>
+          <button
+            type="button"
+            role="radio"
+            [class.on]="kind() === 'amount'"
+            [attr.aria-checked]="kind() === 'amount'"
+            aria-label="Monto fijo en pesos"
+            title="Monto fijo en pesos"
+            (click)="setKind('amount')"
+          >
+            $
+          </button>
+        </div>
       </div>
+
+      <div class="value-row">
+        <span class="pct" [class.invalid]="pctError()" [class.down]="direction() === 'down'">
+          <span class="pct-sign" aria-hidden="true">{{ sign() }}{{ kind() === 'amount' ? ' $' : '' }}</span>
+          <input
+            #pctInput
+            id="bp-pct"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="0"
+            [attr.aria-label]="kind() === 'percent' ? 'Porcentaje' : 'Monto en pesos'"
+            [value]="pctText()"
+            (input)="pctText.set(pctInput.value)"
+          />
+          @if (kind() === 'percent') {
+            <span aria-hidden="true">%</span>
+          }
+        </span>
+        <div class="quick">
+          @for (q of quickValues(); track q) {
+            <button type="button" [class.on]="pctText() === '' + q" (click)="setQuickPct(q)">
+              {{ sign() }}{{ kind() === 'amount' ? ' $ ' + (q | number: '1.0-0' : 'es-AR') : q }}
+            </button>
+          }
+        </div>
+      </div>
+      @if (kind() === 'amount' && mode() === 'cost') {
+        <p class="hint small">
+          El monto va al <strong>costo</strong>: el precio cambia el monto más el margen
+          (ej.: $ 100 con 50 % de margen ≈ $ 150 en el precio).
+        </p>
+      }
       @if (pctError(); as err) {
         <span class="err">{{ err }}</span>
       }
     </div>
+
 
     <div class="step">
       <div class="title-row">

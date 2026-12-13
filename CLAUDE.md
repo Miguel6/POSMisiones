@@ -200,7 +200,7 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
   en desarrollo hay botones "Simular"). La integración real va en el backend.
 - Al confirmar se vuelve a la Caja con "Venta registrada · Vuelto $ X" (vuelto en sunflower).
 
-### Precios (aumento masivo)
+### Precios (cambio masivo: subir o bajar)
 - Aplicar a **proveedor, categoría, marca** (`Product.brand`) o **selección a mano**.
   "A mano": el buscador muestra **sugerencias** y lo elegido se agrega a **la lista de la derecha** (sin chips
   en el panel izquierdo). Las sugerencias **no repiten** lo que ya está en la lista. En todos los modos las filas
@@ -211,6 +211,12 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
 - Dos modos (`bulkPriceChange` en `shared/utils/pricing.ts`, misma regla en el mock):
   **sube el costo** → el precio se recalcula con el margen de cada producto (lista nueva del proveedor);
   **sube solo el precio** → el costo queda igual y el margen se recalcula.
+- **% o $ (monto fijo):** "3 · Cuánto" elige porcentaje o un monto en pesos (`amountCents` con signo).
+  Con monto al **costo**, el precio cambia monto × (1 + margen). Si algo queda en **$ 0 o menos**
+  (flag `non-positive`), no se puede aplicar hasta destildarlo; la API también lo rechaza.
+- **Subir / Bajar:** selector junto al valor; el número se escribe sin signo (`signedPercent`,
+  `percentError`: subir hasta 500 %, bajar hasta 90 %). Los textos, los botones rápidos y los indicadores
+  se adaptan a la dirección. Si algún precio queda **debajo del costo**, la confirmación lo avisa en rojo.
 - Redondeo **por categoría** por defecto (regla de dominio) o forzado a $ 10 / $ 50 / $ 100 / sin redondeo.
 - Vista previa en vivo (`buildPreview`, con tests): variación real con el redondeo y **"para revisar"**
   (el redondeo deja el precio igual, va en sentido contrario o queda debajo del costo); esas filas van primero.

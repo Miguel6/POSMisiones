@@ -14,17 +14,26 @@ import { Product } from '../../core/catalog/catalog.models';
 import { CatalogService } from '../../core/catalog/catalog.service';
 import { DialogService } from '../../shared/components/dialog/dialog.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card/kpi-card.component';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { apiErrorMessage } from '../../shared/utils/api-error';
 import { BulkPriceMode } from '../../shared/utils/pricing';
-import { RoundingChoice, buildPreview, parsePercent, summarize } from './bulk-price-preview';
+import {
+  BulkChange,
+  ChangeKind,
+  PriceDirection,
+  RoundingChoice,
+  amountError,
+  buildPreview,
+  percentError,
+  signedAmountCents,
+  signedPercent,
+  summarize,
+} from './bulk-price-preview';
 import { BulkPriceWizardComponent, TargetKind } from './components/bulk-price-wizard/bulk-price-wizard.component';
 import { PricePreviewTableComponent } from './components/price-preview-table/price-preview-table.component';
 import { PricingApiService } from './services/pricing-api.service';
 
-const MIN_PCT = -90;
-const MAX_PCT = 500;
-
-/** Precios: aumento (o baja) masivo por proveedor, categoría, marca o selección a mano. */
+/** Precios: cambio masivo (subir o bajar) por proveedor, categoría, marca o selección a mano. */
 @Component({
   selector: 'app-pricing-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +60,8 @@ export class PricingPage {
   protected readonly manualIds = signal<readonly string[]>([]);
   protected readonly mode = signal<BulkPriceMode>('cost');
   protected readonly pctText = signal('');
+  protected readonly direction = signal<PriceDirection>('up');
+  protected readonly kind = signal<ChangeKind>('percent');
   protected readonly rounding = signal<RoundingChoice>('category');
   /** Filas que el dueño destildó en la lista (arrancan todas tildadas). */
   protected readonly excluded = signal<ReadonlySet<string>>(new Set());
@@ -58,17 +69,26 @@ export class PricingPage {
   protected readonly applying = signal(false);
   protected readonly notice = signal<{ text: string; tone: 'ok' | 'error' } | null>(null);
 
-  protected readonly pct = computed(() => parsePercent(this.pctText()));
-  protected readonly pctError = computed(() => {
-    const text = this.pctText().trim();
-    const pct = this.pct();
-    if (!text) return null;
-    if (pct === null) return 'Ingresá un número, por ejemplo 8 o 8,5.';
-    if (pct === 0) return 'El porcentaje no puede ser 0.';
-    if (pct < MIN_PCT || pct > MAX_PCT) return `Tiene que estar entre ${MIN_PCT} % y ${MAX_PCT} %.`;
-    return null;
+  /** Lo ingresado, con signo: porcentaje, o centavos si es monto fijo. */
+  private readonly value = computed(() =>
+    this.kind() === 'percent'
+      ? signedPercent(this.pctText(), this.direction())
+      : signedAmountCents(this.pctText(), this.direction()),
+  );
+  protected readonly pctError = computed(() =>
+    this.kind() === 'percent'
+      ? percentError(this.pctText(), this.direction())
+      : amountError(this.pctText(), this.direction()),
+  );
+  private readonly validValue = computed(() => (this.pctError() || this.value() === null ? null : this.value()));
+
+  /** El cambio para la vista previa y para aplicar. Sin valor válido, "sin cambio". */
+  private readonly change = computed<BulkChange>(() => {
+    const value = this.validValue() ?? 0;
+    return this.kind() === 'percent'
+      ? { mode: this.mode(), pct: value, rounding: this.rounding() }
+      : { mode: this.mode(), pct: 0, amountCents: value, rounding: this.rounding() };
   });
-  private readonly validPct = computed(() => (this.pctError() || this.pct() === null ? null : this.pct()));
 
   private readonly isManual = computed(() => this.target() === 'manual');
 
@@ -89,14 +109,8 @@ export class PricingPage {
     }
   });
 
-  /** Vista previa. Sin porcentaje válido muestra los productos con 0 %. */
-  protected readonly rows = computed(() =>
-    buildPreview(this.candidates(), this.catalog.categories(), {
-      mode: this.mode(),
-      pct: this.validPct() ?? 0,
-      rounding: this.rounding(),
-    }),
-  );
+  /** Vista previa. Sin un valor válido muestra los productos sin cambio. */
+  protected readonly rows = computed(() => buildPreview(this.candidates(), this.catalog.categories(), this.change()));
 
   /** Ids tildados en la lista. */
   protected readonly includedIds = computed<ReadonlySet<string>>(
@@ -112,7 +126,12 @@ export class PricingPage {
   );
 
   protected readonly canApply = computed(
-    () => this.isOwner() && this.validPct() !== null && this.includedRows().length > 0 && !this.applying(),
+    () =>
+      this.isOwner() &&
+      this.validValue() !== null &&
+      this.includedRows().length > 0 &&
+      this.summary().nonPositive === 0 && // nada puede quedar en $ 0 o menos
+      !this.applying(),
   );
 
   constructor() {
@@ -159,17 +178,15 @@ export class PricingPage {
   }
 
   protected async apply(): Promise<void> {
-    const pct = this.validPct();
-    if (!this.canApply() || pct === null) return;
-    if (!(await this.confirm(pct))) return;
+    const value = this.validValue();
+    if (!this.canApply() || value === null) return;
+    if (!(await this.confirm(value))) return;
 
     this.applying.set(true);
     this.notice.set(null);
     try {
       const result = await this.api.bulkUpdate({
-        mode: this.mode(),
-        pct,
-        rounding: this.rounding(),
+        ...this.change(),
         productIds: this.includedRows().map((r) => r.product.id),
       });
       for (const p of result.products) this.catalog.upsert(p);
@@ -187,29 +204,53 @@ export class PricingPage {
     }
   }
 
-  private confirm(pct: number): Promise<boolean | undefined> {
+  /** "+8 %", "−10 %", "+$ 100", "−$ 1.500". */
+  protected valueLabel(value: number): string {
+    const sign = value > 0 ? '+' : '−';
+    return this.kind() === 'percent'
+      ? `${sign}${this.decimal.transform(Math.abs(value), '1.0-2')} %`
+      : `${sign}${new MoneyPipe().transform(Math.abs(value), true)}`;
+  }
+
+  private confirm(value: number): Promise<boolean | undefined> {
     const s = this.summary();
-    const pctText = `${pct > 0 ? '+' : ''}${this.decimal.transform(pct, '1.0-2')} %`;
+    const pct = value; // para el signo (sube / baja)
+    const pctText = this.valueLabel(value);
     const rounding = this.rounding();
+    const verb = pct > 0 ? 'Sube' : 'Baja';
+    const amount = new MoneyPipe().transform(Math.abs(value), true);
+    const addOrSubtract = pct > 0 ? 'Suma' : 'Resta';
+    const belowCost = this.includedRows().filter((r) => r.flag === 'below-cost').length;
     const dialog = this.dialogs
       .create<boolean>()
       .addTitle(`¿Aplicar ${pctText} a ${s.count} ${s.count === 1 ? 'producto' : 'productos'}?`)
       .addDescription(
-        this.mode() === 'cost'
-          ? 'Sube el costo y el precio se recalcula con el margen de cada producto.'
-          : 'Sube solo el precio final: el costo queda igual y el margen cambia.',
+        this.kind() === 'amount'
+          ? this.mode() === 'cost'
+            ? `${addOrSubtract} ${amount} al costo de cada producto y el precio se recalcula con su margen.`
+            : `${addOrSubtract} ${amount} al precio final de cada producto: el costo queda igual y el margen ${pct > 0 ? 'aumenta' : 'se achica'}.`
+          : this.mode() === 'cost'
+            ? `${verb} el costo y el precio se recalcula con el margen de cada producto.`
+            : `${verb} solo el precio final: el costo queda igual y el margen ${pct > 0 ? 'aumenta' : 'se achica'}.`,
       )
-      .setTone('warning')
-      .setIcon('pi-percentage')
+      .setTone(belowCost ? 'danger' : 'warning')
+      .setIcon(this.kind() === 'percent' ? 'pi-percentage' : 'pi-dollar')
       .addDetail('Aplica a', this.targetLabel())
       .addDetail(
         'Redondeo',
         rounding === 'category' ? 'Por categoría (la de cada producto)' : rounding === 0 ? 'Sin redondeo' : `A $ ${rounding}`,
       )
-      .addDetail('Aumento real promedio', `${s.avgChangePct > 0 ? '+' : ''}${this.decimal.transform(s.avgChangePct, '1.0-1')} %`, {
+      .addDetail(pct > 0 ? 'Aumento real promedio' : 'Baja real promedio', `${s.avgChangePct > 0 ? '+' : ''}${this.decimal.transform(s.avgChangePct, '1.0-1')} %`, {
         strong: true,
       });
-    if (s.toReview) {
+    // Lo más grave primero: precios que quedan por debajo del costo (se vende a pérdida).
+    if (belowCost) {
+      dialog.addHighlight(
+        'Debajo del costo',
+        `${belowCost} ${belowCost === 1 ? 'producto' : 'productos'}`,
+        'danger',
+      );
+    } else if (s.toReview) {
       dialog.addHighlight('Para revisar', `${s.toReview} ${s.toReview === 1 ? 'producto' : 'productos'}`, 'warning');
     }
     return dialog

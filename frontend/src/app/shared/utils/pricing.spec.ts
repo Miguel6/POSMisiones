@@ -79,6 +79,31 @@ describe('bulkPriceChange', () => {
     }
   });
 
+  it('monto fijo al costo: el precio sube el monto × (1 + margen)', () => {
+    // +$ 100 al costo con 50 % de margen → +$ 150 al precio ($ 1.530 → $ 1.630 → $ 2.445 → $ 2.450 a $ 50)
+    const coca = { costCents: 153_000, marginPct: 50, priceCents: 230_000 };
+    expect(bulkPriceChange(coca, { mode: 'cost', pct: 0, amountCents: 10_000, roundTo: 50 })).toEqual({
+      costCents: 163_000, marginPct: 50, priceCents: 245_000,
+    });
+  });
+
+  it('monto fijo al precio: el costo queda igual y el margen sube', () => {
+    const coca = { costCents: 153_000, marginPct: 50, priceCents: 230_000 };
+    expect(bulkPriceChange(coca, { mode: 'price', pct: 0, amountCents: 10_000, roundTo: 50 })).toEqual({
+      costCents: 153_000, marginPct: 56.86, priceCents: 240_000,
+    });
+  });
+
+  it('monto fijo negativo baja', () => {
+    const p = { costCents: 100_000, marginPct: 50, priceCents: 150_000 };
+    expect(bulkPriceChange(p, { mode: 'price', pct: 0, amountCents: -20_000, roundTo: 10 }).priceCents).toBe(130_000);
+  });
+
+  it('monto 0 no cambia nada', () => {
+    const coca = { costCents: 153_000, marginPct: 50, priceCents: 230_000 };
+    expect(bulkPriceChange(coca, { mode: 'cost', pct: 10, amountCents: 0, roundTo: 0 })).toEqual(coca);
+  });
+
   it('acepta bajas de precio', () => {
     const p = { costCents: 100_000, marginPct: 50, priceCents: 150_000 };
     expect(bulkPriceChange(p, { mode: 'cost', pct: -10, roundTo: 10 }).priceCents).toBe(135_000);

@@ -1,8 +1,8 @@
 @let s = summary();
 
 <main class="layout">
-  <section class="config" aria-label="Configurar aumento">
-    <h1>Aumento masivo</h1>
+  <section class="config" aria-label="Configurar el cambio de precios">
+    <h1>Cambio masivo de precios</h1>
     @if (!isOwner()) {
       <p class="readonly" role="note">
         <i class="pi pi-lock" aria-hidden="true"></i>
@@ -18,6 +18,8 @@
       (add)="addManual($event)"
       [(mode)]="mode"
       [(pctText)]="pctText"
+      [(direction)]="direction"
+      [(kind)]="kind"
       [(rounding)]="rounding"
       [pctError]="pctError()"
       [disabled]="applying()"
@@ -28,7 +30,7 @@
     <div class="kpis">
       <app-kpi-card label="Productos afectados" [value]="s.count" />
       <app-kpi-card
-        label="Aumento real promedio"
+        [label]="direction() === 'up' ? 'Aumento real promedio' : 'Baja real promedio'"
         [value]="(s.avgChangePct > 0 ? '+' : '') + (s.avgChangePct | number: '1.0-1' : 'es-AR') + ' %'"
         hint="con el redondeo incluido"
       />
@@ -76,6 +78,8 @@
           Aplicando…
         } @else if (!isOwner()) {
           Solo el dueño puede aplicar
+        } @else if (s.nonPositive) {
+          {{ s.nonPositive }} {{ s.nonPositive === 1 ? 'queda' : 'quedan' }} en $ 0 o menos
         } @else {
           Aplicar a {{ s.count }} {{ s.count === 1 ? 'producto' : 'productos' }}
         }

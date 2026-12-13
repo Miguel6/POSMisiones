@@ -8,7 +8,11 @@ import { BulkChange } from '../bulk-price-preview';
 /** Contrato de POST /api/prices/bulk-update, tal cual. */
 export interface BulkPriceRequestDto {
   mode: 'cost' | 'price';
-  pct: number;
+  kind: 'percent' | 'amount';
+  /** Con `kind: 'percent'`. */
+  pct?: number;
+  /** Con `kind: 'amount'`: monto fijo con signo, en centavos. */
+  amountCents?: number;
   /** null = el redondeo de la categoría de cada producto. */
   roundTo: number | null;
   productIds: string[];
@@ -32,9 +36,11 @@ export interface BulkPriceResult {
 @Injectable({ providedIn: 'root' })
 export class BulkPriceRequestAdapter implements RequestAdapter<BulkPriceRequest, BulkPriceRequestDto> {
   toRequest(req: BulkPriceRequest): BulkPriceRequestDto {
+    const byAmount = req.amountCents !== undefined;
     return {
       mode: req.mode,
-      pct: req.pct,
+      kind: byAmount ? 'amount' : 'percent',
+      ...(byAmount ? { amountCents: req.amountCents } : { pct: req.pct }),
       roundTo: req.rounding === 'category' ? null : req.rounding,
       productIds: [...new Set(req.productIds)],
     };

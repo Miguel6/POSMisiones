@@ -31,7 +31,15 @@ let nextId = 0;
     >
       <i class="pi pi-info-circle" aria-hidden="true"></i>
     </button>
-    <div #panel class="panel" role="tooltip" [id]="id" [class.open]="open()" [class.up]="up()">
+    <div
+      #panel
+      class="panel"
+      role="tooltip"
+      [id]="id"
+      [class.open]="open()"
+      [class.up]="up()"
+      [class.end]="align() === 'end'"
+    >
       <ng-content />
     </div>
   `,
@@ -83,6 +91,8 @@ let nextId = 0;
       line-height: 1.5;
       letter-spacing: normal;
       text-transform: none;
+      text-align: left;
+      white-space: normal;
       color: var(--text);
       visibility: hidden;
       opacity: 0;
@@ -91,6 +101,11 @@ let nextId = 0;
         opacity 120ms ease,
         transform 120ms ease,
         visibility 0s linear 120ms;
+    }
+    /* Alineada a la derecha del ícono (para íconos cerca del borde derecho). */
+    .panel.end {
+      left: auto;
+      right: -12px;
     }
     /* Sin lugar abajo: se abre hacia arriba del ícono. */
     .panel.up {
@@ -119,6 +134,8 @@ export class InfoTipComponent {
 
   /** Nombre del ícono para lectores de pantalla ("Cómo funciona el redondeo"). */
   readonly label = input('Más información');
+  /** `start`: la ayuda se extiende hacia la derecha del ícono; `end`: hacia la izquierda. */
+  readonly align = input<'start' | 'end'>('start');
 
   protected readonly id = `info-tip-${nextId++}`;
   protected readonly hovered = signal(false);

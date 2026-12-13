@@ -59,6 +59,73 @@ td {
   vertical-align: middle;
 }
 
+.th-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+// Contenido de la ayuda de "Var." (los encabezados van en mayúsculas; la ayuda no).
+app-info-tip {
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.tip-title {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.tip-formula {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--light-gray);
+  font-weight: 700;
+  text-align: center;
+}
+
+.tip-legend {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dot {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+
+    &.up {
+      background: #e3f2d3;
+      box-shadow: inset 0 0 0 2px var(--grass-dark);
+    }
+
+    &.down {
+      background: #e0ecfb;
+      box-shadow: inset 0 0 0 2px var(--blue-jeans-dark);
+    }
+
+    &.warn {
+      background: #fff1cc;
+      box-shadow: inset 0 0 0 2px var(--sunflower-dark);
+    }
+
+    &.danger {
+      background: #fdecee;
+      box-shadow: inset 0 0 0 2px var(--grapefruit-dark);
+    }
+  }
+}
+
 .check {
   width: 36px;
 

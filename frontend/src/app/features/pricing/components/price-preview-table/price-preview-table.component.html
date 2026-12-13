@@ -17,7 +17,27 @@
         <th scope="col" class="num">Costo nuevo</th>
         <th scope="col" class="num">Precio actual</th>
         <th scope="col" class="num">Precio nuevo</th>
-        <th scope="col" class="num">Var.</th>
+        <th scope="col" class="num">
+          <span class="th-tip">
+            Var.
+            <app-info-tip label="Cómo se calcula la variación" align="end">
+              <p class="tip-title">¿Cómo se calcula?</p>
+              <p class="tip-formula">(precio nuevo − precio actual) ÷ precio actual</p>
+              <p>Ej.: $ 1.100 → $ 1.200 = $ 100 ÷ $ 1.100 = <strong>+9,1 %</strong>.</p>
+              <p>
+                Es cuánto cambia <strong>lo que paga el cliente</strong>, con el redondeo incluido.
+                Por eso puede no coincidir con lo que ingresaste: el redondeo mueve un poco cada precio y,
+                si el cambio va al costo, el margen también influye.
+              </p>
+              <ul class="tip-legend">
+                <li><span class="dot up"></span> Sube</li>
+                <li><span class="dot down"></span> Baja</li>
+                <li><span class="dot warn"></span> Para revisar: el redondeo lo deja igual o al revés</li>
+                <li><span class="dot danger"></span> Queda debajo del costo o en $ 0</li>
+              </ul>
+            </app-info-tip>
+          </span>
+        </th>
       </tr>
     </thead>
     <tbody>
@@ -36,7 +56,7 @@
           <td>
             <div class="name">{{ r.product.name }}</div>
             @if (r.flag) {
-              <div class="flag" [class.danger]="r.flag === 'below-cost'">
+              <div class="flag" [class.danger]="r.flag === 'below-cost' || r.flag === 'non-positive'">
                 <i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ flagText[r.flag] }}
               </div>
             } @else if (r.product.brand) {
@@ -58,8 +78,8 @@
             <span
               class="var"
               [class.up]="r.changePct > 0 && !r.flag"
-              [class.warn]="r.flag && r.flag !== 'below-cost'"
-              [class.danger]="r.flag === 'below-cost'"
+              [class.warn]="r.flag === 'same' || r.flag === 'opposite'"
+              [class.danger]="r.flag === 'below-cost' || r.flag === 'non-positive'"
               [class.down]="r.changePct < 0 && !r.flag"
             >
               {{ r.changePct > 0 ? '+' : '' }}{{ r.changePct | number: '1.0-1' : 'es-AR' }} %

@@ -13,18 +13,22 @@ export function roundCents(cents, roundTo) {
 }
 
 /**
- * Aumento masivo sobre un producto (misma regla que `bulkPriceChange` del frontend):
- * - mode 'cost':  costo × (1 + pct) y el precio se recalcula con el margen de siempre.
- * - mode 'price': precio × (1 + pct), el costo queda igual y el margen se recalcula.
+ * Cambio masivo sobre un producto (misma regla que `bulkPriceChange` del frontend).
+ * Por porcentaje (`pct`) o monto fijo (`amountCents`, con signo):
+ * - mode 'cost':  cambia el costo y el precio se recalcula con el margen de siempre.
+ * - mode 'price': cambia el precio, el costo queda igual y el margen se recalcula.
  */
-export function bulkPriceChange(product, { mode, pct, roundTo }) {
-  if (pct === 0) return { costCents: product.costCents, marginPct: product.marginPct, priceCents: product.priceCents };
-  const factor = 1 + pct / 100;
+export function bulkPriceChange(product, { mode, pct = 0, amountCents, roundTo }) {
+  const byAmount = amountCents !== undefined && amountCents !== null;
+  if ((byAmount ? amountCents : pct) === 0) {
+    return { costCents: product.costCents, marginPct: product.marginPct, priceCents: product.priceCents };
+  }
+  const apply = (cents) => (byAmount ? cents + amountCents : Math.round(cents * (1 + pct / 100)));
   if (mode === 'cost') {
-    const costCents = Math.round(product.costCents * factor);
+    const costCents = apply(product.costCents);
     return { costCents, marginPct: product.marginPct, priceCents: calcPriceCents(costCents, product.marginPct, roundTo) };
   }
-  const priceCents = roundCents(Math.round(product.priceCents * factor), roundTo);
+  const priceCents = roundCents(apply(product.priceCents), roundTo);
   const marginPct = product.costCents > 0 ? round2((priceCents / product.costCents - 1) * 100) : product.marginPct;
   return { costCents: product.costCents, marginPct, priceCents };
 }

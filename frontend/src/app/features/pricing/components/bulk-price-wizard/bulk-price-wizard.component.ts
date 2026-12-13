@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Select } from 'primeng/select';
 
@@ -11,7 +12,7 @@ import {
 import { InfoTipComponent } from '../../../../shared/components/info-tip/info-tip.component';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { BulkPriceMode } from '../../../../shared/utils/pricing';
-import { RoundingChoice } from '../../bulk-price-preview';
+import { ChangeKind, PriceDirection, RoundingChoice } from '../../bulk-price-preview';
 
 export type TargetKind = 'supplier' | 'category' | 'brand' | 'manual';
 
@@ -26,7 +27,7 @@ interface Option {
 @Component({
   selector: 'app-bulk-price-wizard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Select, SegmentedControlComponent, MoneyPipe, InfoTipComponent],
+  imports: [FormsModule, Select, SegmentedControlComponent, MoneyPipe, InfoTipComponent, DecimalPipe],
   templateUrl: './bulk-price-wizard.component.html',
   styleUrl: './bulk-price-wizard.component.scss',
 })
@@ -44,6 +45,10 @@ export class BulkPriceWizardComponent {
   readonly listedIds = input<readonly string[]>([]);
   readonly add = output<string>();
   readonly mode = model<BulkPriceMode>('cost');
+  /** Subir o bajar: el porcentaje se escribe sin signo. */
+  readonly direction = model<PriceDirection>('up');
+  /** Por porcentaje o por monto fijo en pesos. */
+  readonly kind = model<ChangeKind>('percent');
   readonly pctText = model('');
   readonly rounding = model<RoundingChoice>('category');
   readonly pctError = input<string | null>(null);
@@ -62,7 +67,10 @@ export class BulkPriceWizardComponent {
     { value: 100, label: 'A $ 100' },
     { value: 0, label: 'Sin redondeo' },
   ];
-  protected readonly quickPcts = [5, 8, 10, 15, 20];
+  /** Botones rápidos: porcentajes o montos en pesos, según el tipo. */
+  protected readonly quickValues = computed(() =>
+    this.kind() === 'percent' ? [5, 8, 10, 15, 20] : [50, 100, 200, 500, 1000],
+  );
 
   /** Para la ayuda: el redondeo de cada categoría ("Bebidas $ 50"), de menor a mayor. */
   protected readonly categoryRoundings = computed(() =>
@@ -120,6 +128,17 @@ export class BulkPriceWizardComponent {
       e.preventDefault();
       this.addProduct(list[this.highlight()] ?? list[0]);
     }
+  }
+
+  /** "Sube" / "Baja", para los textos que dependen de la dirección. */
+  protected readonly verb = computed(() => (this.direction() === 'up' ? 'Sube' : 'Baja'));
+  protected readonly sign = computed(() => (this.direction() === 'up' ? '+' : '−'));
+
+  /** Cambiar entre % y $ borra el valor: "10" no significa lo mismo en los dos. */
+  protected setKind(kind: ChangeKind): void {
+    if (kind === this.kind()) return;
+    this.kind.set(kind);
+    this.pctText.set('');
   }
 
   protected setQuickPct(pct: number): void {
