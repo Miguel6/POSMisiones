@@ -64,6 +64,9 @@ export class ProductsPage {
   protected readonly loading = this.catalog.loading;
   protected readonly loadError = this.catalog.error;
   protected readonly activeCount = computed(() => this.catalog.products().length);
+  protected readonly brands = computed(() =>
+    [...new Set(this.catalog.products().map((p) => p.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
+  );
 
   /**
    * Resultado de búsqueda + filtros + orden, calculado en memoria en cada tecla.

@@ -1,0 +1,205 @@
+<fieldset [disabled]="disabled()">
+  <legend class="sr-only">Configurar aumento</legend>
+
+  <!-- 1 · Aplicar a -->
+  <div class="step">
+    <app-segmented-control label="1 · Aplicar a" [options]="targetOptions" [(value)]="target" />
+
+    @switch (target()) {
+      @case ('supplier') {
+        <div class="field">
+          <span id="bp-supplier">Proveedor</span>
+          <p-select
+            [options]="supplierOptions()"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Elegí un proveedor"
+            ariaLabelledBy="bp-supplier"
+            [disabled]="disabled()"
+            [ngModel]="supplierId()"
+            (ngModelChange)="supplierId.set($event)"
+          />
+        </div>
+      }
+      @case ('category') {
+        <div class="field">
+          <span id="bp-category">Categoría</span>
+          <p-select
+            [options]="categoryOptions()"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Elegí una categoría"
+            ariaLabelledBy="bp-category"
+            [disabled]="disabled()"
+            [ngModel]="categoryId()"
+            (ngModelChange)="categoryId.set($event)"
+          />
+        </div>
+      }
+      @case ('brand') {
+        <div class="field">
+          <span id="bp-brand">Marca</span>
+          <p-select
+            [options]="brandOptions()"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Elegí una marca"
+            [filter]="true"
+            filterPlaceholder="Buscar marca"
+            ariaLabelledBy="bp-brand"
+            [disabled]="disabled()"
+            [ngModel]="brand()"
+            (ngModelChange)="brand.set($event)"
+          />
+        </div>
+      }
+      @case ('manual') {
+        <div class="field">
+          <!-- Las sugerencias flotan sobre el resto (no empujan el panel hacia abajo). -->
+          <div class="search-wrap">
+          <label class="search">
+            <i class="pi pi-search" aria-hidden="true"></i>
+            <span class="sr-only">Agregar producto a la lista</span>
+            <input
+              #searchInput
+              type="text"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="bp-suggestions"
+              [attr.aria-expanded]="open() && suggestions().length > 0"
+              [attr.aria-activedescendant]="open() && suggestions().length ? 'bp-sug-' + highlight() : null"
+              autocomplete="off"
+              placeholder="Agregar producto: nombre, código o marca…"
+              [value]="search()"
+              (input)="search.set(searchInput.value); highlight.set(0); open.set(true)"
+              (keydown)="onSearchKeydown($event)"
+              (focus)="open.set(true)"
+              (blur)="open.set(false)"
+              (keydown.escape)="open.set(false)"
+            />
+          </label>
+          @if (open() && suggestions().length) {
+            <ul id="bp-suggestions" class="suggestions" role="listbox" aria-label="Productos para agregar">
+              @for (p of suggestions(); track p.id; let i = $index) {
+                <li
+                  [id]="'bp-sug-' + i"
+                  role="option"
+                  [attr.aria-selected]="i === highlight()"
+                  [class.active]="i === highlight()"
+                  (mousedown)="$event.preventDefault()"
+                  (click)="addProduct(p)"
+                  (mouseenter)="highlight.set(i)"
+                >
+                  <span class="sug-name">{{ p.name }}</span>
+                  <span class="sug-price">{{ p.priceCents | money: true }}</span>
+                </li>
+              }
+            </ul>
+          } @else if (open() && search().trim().length >= 2) {
+            <p class="suggestions empty" role="status">
+              No hay más productos que coincidan (los que ya están en la lista no se repiten).
+            </p>
+          }
+          </div>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- 2 · Qué cambia -->
+  <div class="step" role="radiogroup" aria-labelledby="bp-mode">
+    <span class="step-title" id="bp-mode">2 · Qué cambia</span>
+    <label class="mode" [class.on]="mode() === 'cost'">
+      <input type="radio" name="bp-mode" [checked]="mode() === 'cost'" (change)="mode.set('cost')" />
+      <span>
+        <strong>Sube el costo</strong> y el precio se recalcula con el margen de cada producto
+        <span class="mode-hint">Usalo cuando llega la lista nueva del proveedor</span>
+      </span>
+    </label>
+    <label class="mode" [class.on]="mode() === 'price'">
+      <input type="radio" name="bp-mode" [checked]="mode() === 'price'" (change)="mode.set('price')" />
+      <span>
+        <strong>Sube solo el precio final</strong>
+        <span class="mode-hint">El costo queda igual y el margen aumenta</span>
+      </span>
+    </label>
+  </div>
+
+  <!-- 3 · Porcentaje y 4 · Redondeo -->
+  <div class="grid-2">
+    <div class="step">
+      <label class="step-title" for="bp-pct">3 · Porcentaje</label>
+      <span class="pct" [class.invalid]="pctError()">
+        <input
+          #pctInput
+          id="bp-pct"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="0"
+          [value]="pctText()"
+          (input)="pctText.set(pctInput.value)"
+        />
+        <span aria-hidden="true">%</span>
+      </span>
+      <div class="quick">
+        @for (q of quickPcts; track q) {
+          <button type="button" [class.on]="pctText() === '' + q" (click)="setQuickPct(q)">+{{ q }}</button>
+        }
+      </div>
+      @if (pctError(); as err) {
+        <span class="err">{{ err }}</span>
+      }
+    </div>
+
+    <div class="step">
+      <div class="title-row">
+        <span class="step-title" id="bp-rounding">4 · Redondeo</span>
+        <app-info-tip label="Cómo funciona el redondeo">
+          <p class="tip-title">¿Para qué se redondea?</p>
+          <p>
+            Para que el precio se pueda cobrar en efectivo sin centavos y se sume fácil.
+            El precio nuevo se lleva al <strong>múltiplo más cercano</strong>: con $ 50,
+            $ 2.524 queda en $ 2.500 y $ 2.526 en $ 2.550.
+          </p>
+          <ul>
+            <li>
+              <strong>Por categoría</strong> (recomendado): cada producto usa el de su categoría.
+              @if (categoryRoundings().length) {
+                <span class="tip-cats">
+                  @for (c of categoryRoundings(); track c.name; let last = $last) {
+                    {{ c.name }} $ {{ c.roundTo }}{{ last ? '.' : ' · ' }}
+                  }
+                </span>
+              }
+            </li>
+            <li>
+              <strong>A $ 10 / $ 50 / $ 100</strong>: el mismo para todos los productos de este aumento.
+              Lo barato puede quedar muy distinto: un caramelo de $ 48, redondeado a $ 100, quedaría en $ 0.
+              Vale solo para este aumento.
+            </li>
+            <li><strong>Sin redondeo</strong>: deja centavos, que no se pueden cobrar en efectivo.</li>
+          </ul>
+          <p class="tip-note">
+            Por el redondeo, el aumento real puede ser algo distinto del porcentaje: miralo en la columna
+            <strong>Var.</strong>
+          </p>
+        </app-info-tip>
+      </div>
+      <p-select
+        [options]="roundingOptions"
+        optionLabel="label"
+        optionValue="value"
+        ariaLabelledBy="bp-rounding"
+        [disabled]="disabled()"
+        [ngModel]="rounding()"
+        (ngModelChange)="rounding.set($event)"
+      />
+    </div>
+  </div>
+
+  <p class="vigencia">
+    <i class="pi pi-clock" aria-hidden="true"></i>
+    <span>Se aplica <strong>ahora mismo</strong>. Programar para el cierre del día: próximamente.</span>
+  </p>
+</fieldset>

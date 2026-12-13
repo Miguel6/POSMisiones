@@ -25,6 +25,7 @@ export interface VariantDto {
 export interface ProductDto {
   id: string;
   name: string;
+  brand?: string | null;
   barcode?: string | null;
   categoryId: string;
   supplierId?: string | null;
@@ -52,6 +53,7 @@ export interface ProductPageDto {
 /** Body de POST /api/products y PUT /api/products/:id. */
 export interface ProductRequestDto {
   name: string;
+  brand: string;
   barcode: string;
   categoryId: string;
   supplierId: string | null;

@@ -1,0 +1,78 @@
+<div class="scroller">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col" class="check">
+          <input
+            type="checkbox"
+            aria-label="Incluir todos"
+            [checked]="allIncluded()"
+            [indeterminate]="someIncluded() && !allIncluded()"
+            [disabled]="disabled() || !rows().length"
+            (change)="toggleAll.emit(!allIncluded())"
+          />
+        </th>
+        <th scope="col">Producto</th>
+        <th scope="col" class="num">Costo actual</th>
+        <th scope="col" class="num">Costo nuevo</th>
+        <th scope="col" class="num">Precio actual</th>
+        <th scope="col" class="num">Precio nuevo</th>
+        <th scope="col" class="num">Var.</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (r of rows(); track r.product.id) {
+        @let checked = included().has(r.product.id);
+        <tr [class.flagged]="r.flag" [class.excluded]="!checked">
+          <td class="check">
+            <input
+              type="checkbox"
+              [checked]="checked"
+              [disabled]="disabled()"
+              [attr.aria-label]="'Incluir ' + r.product.name"
+              (change)="toggle.emit(r.product.id)"
+            />
+          </td>
+          <td>
+            <div class="name">{{ r.product.name }}</div>
+            @if (r.flag) {
+              <div class="flag" [class.danger]="r.flag === 'below-cost'">
+                <i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ flagText[r.flag] }}
+              </div>
+            } @else if (r.product.brand) {
+              <div class="sub">{{ r.product.brand }}</div>
+            }
+          </td>
+          <td class="num cost-old" [class.changed]="r.after.costCents !== r.before.costCents">
+            {{ r.before.costCents | money }}
+          </td>
+          <td class="num cost">
+            {{ r.after.costCents | money }}
+            @if (r.after.costCents === r.before.costCents) {
+              <span class="same">igual</span>
+            }
+          </td>
+          <td class="num old">{{ r.before.priceCents | money }}</td>
+          <td class="num new">{{ r.after.priceCents | money }}</td>
+          <td class="num">
+            <span
+              class="var"
+              [class.up]="r.changePct > 0 && !r.flag"
+              [class.warn]="r.flag && r.flag !== 'below-cost'"
+              [class.danger]="r.flag === 'below-cost'"
+              [class.down]="r.changePct < 0 && !r.flag"
+            >
+              {{ r.changePct > 0 ? '+' : '' }}{{ r.changePct | number: '1.0-1' : 'es-AR' }} %
+            </span>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="empty">{{ emptyText() }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+<!-- Pie fijo de la tabla (abajo a la derecha): lo que pase la página, ej. "3 productos en la lista · Limpiar". -->
+<div class="foot"><ng-content /></div>

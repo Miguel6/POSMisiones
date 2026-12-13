@@ -4,6 +4,7 @@ import { getUsers, login } from './routes/auth.js';
 import { getCategories, getSuppliers } from './routes/catalog.js';
 import { createProduct, getProduct, listProducts, updateProduct } from './routes/products.js';
 import { createQr, getQr, simulateQr } from './routes/payments.js';
+import { bulkUpdatePrices } from './routes/prices.js';
 import { getQuickSale, resetQuickSale, saveQuickSale } from './routes/quick-sale.js';
 import { createSale } from './routes/sales.js';
 import { getStore } from './routes/store.js';
@@ -27,6 +28,7 @@ const routes = [
   ['GET', '/api/products/:id', getProduct],
   ['POST', '/api/products', createProduct],
   ['PUT', '/api/products/:id', updateProduct],
+  ['POST', '/api/prices/bulk-update', bulkUpdatePrices],
   ['GET', '/api/quick-sale', getQuickSale],
   ['PUT', '/api/quick-sale', saveQuickSale],
   ['DELETE', '/api/quick-sale', resetQuickSale],

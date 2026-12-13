@@ -61,11 +61,27 @@
         appendTo="body"
       />
     </div>
-    <label class="check">
-      <input type="checkbox" formControlName="isService" />
-      Es un servicio (sin stock)
+    <label class="field">
+      Marca
+      <input
+        type="text"
+        formControlName="brand"
+        list="pf-brands"
+        autocomplete="off"
+        [placeholder]="isService() ? 'No lleva' : 'Ej.: Arcor'"
+      />
+      <datalist id="pf-brands">
+        @for (b of brands(); track b) {
+          <option [value]="b"></option>
+        }
+      </datalist>
     </label>
   </div>
+
+  <label class="check">
+    <input type="checkbox" formControlName="isService" />
+    Es un servicio (sin stock)
+  </label>
 
   <div class="price-box">
     <div class="field">

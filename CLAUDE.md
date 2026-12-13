@@ -200,6 +200,26 @@ Con modificadores (Alt, Ctrl) el servicio usa la tecla física (`e.code`): en Ma
   en desarrollo hay botones "Simular"). La integración real va en el backend.
 - Al confirmar se vuelve a la Caja con "Venta registrada · Vuelto $ X" (vuelto en sunflower).
 
+### Precios (aumento masivo)
+- Aplicar a **proveedor, categoría, marca** (`Product.brand`) o **selección a mano**.
+  "A mano": el buscador muestra **sugerencias** y lo elegido se agrega a **la lista de la derecha** (sin chips
+  en el panel izquierdo). Las sugerencias **no repiten** lo que ya está en la lista. En todos los modos las filas
+  arrancan tildadas y se destildan las que no van. El pie de la tabla (abajo a la derecha) muestra
+  "N productos en la lista" y, en "A mano", "Limpiar".
+- Layout: el panel derecho ocupa el alto de la pantalla; la lista se desplaza por dentro (encabezado fijo) y
+  los botones Cancelar / Aplicar quedan fijos abajo a la derecha.
+- Dos modos (`bulkPriceChange` en `shared/utils/pricing.ts`, misma regla en el mock):
+  **sube el costo** → el precio se recalcula con el margen de cada producto (lista nueva del proveedor);
+  **sube solo el precio** → el costo queda igual y el margen se recalcula.
+- Redondeo **por categoría** por defecto (regla de dominio) o forzado a $ 10 / $ 50 / $ 100 / sin redondeo.
+- Vista previa en vivo (`buildPreview`, con tests): variación real con el redondeo y **"para revisar"**
+  (el redondeo deja el precio igual, va en sentido contrario o queda debajo del costo); esas filas van primero.
+  Cada fila se puede excluir.
+- Aplicar: confirmación con `DialogService` → `POST /api/prices/bulk-update` (solo Dueño; la API recalcula y
+  deja cada cambio en `PreciosHistorial` con un `batchId`) → `CatalogService.upsert()` de lo que devuelve.
+  El cajero ve la pantalla en modo lectura.
+- Pendiente: programar para el cierre del día (job del backend), etiquetas de góndola (paso 5), deshacer un lote.
+
 ## Componentes Angular reutilizables
 
 - **Layout/estado:** `AppShellComponent`, `ConnectionStatusComponent`, `OfflineBannerComponent`, `ShortcutBarComponent` + directiva `appHotkey`.

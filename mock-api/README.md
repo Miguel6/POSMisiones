@@ -46,6 +46,7 @@ PINs de prueba: Lucía `1234` · Tomás `2345` · Dueño `9999`.
 | GET | `/api/products/:id` | un producto |
 | POST | `/api/products` | crea (solo Dueño) · el precio lo calcula la API |
 | PUT | `/api/products/:id` | edita · 403 si un Cajero cambia el precio · 409 si el código se repite |
+| POST | `/api/prices/bulk-update` | `{ mode: 'cost' \| 'price', pct, roundTo: null \| 0 \| 10 \| 50 \| 100, productIds }` → aumento masivo (solo Dueño), queda en el historial |
 | GET | `/api/quick-sale` | `{ items: [{ productId, label }], isDefault }` del usuario del token |
 | PUT | `/api/quick-sale` | `{ items }` → guarda los botones del usuario (máx. 9, sin repetir) |
 | DELETE | `/api/quick-sale` | el usuario vuelve a los predeterminados |

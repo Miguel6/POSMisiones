@@ -38,6 +38,8 @@ export class ProductFormComponent {
   readonly product = input<Product | null>(null);
   readonly categories = input.required<Category[]>();
   readonly suppliers = input.required<Supplier[]>();
+  /** Marcas ya cargadas, para sugerir al escribir (y no tener "Arcor" y "arcor"). */
+  readonly brands = input<string[]>([]);
   readonly canEditPrices = input(false);
   readonly saving = input(false);
   readonly error = input<string | null>(null);
@@ -56,6 +58,7 @@ export class ProductFormComponent {
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(120)] }),
+    brand: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(60)] }),
     barcode: new FormControl('', { nonNullable: true, validators: [Validators.pattern(/^\d*$/)] }),
     categoryId: new FormControl<string | null>(null, Validators.required),
     supplierId: new FormControl<string | null>(null),
@@ -148,6 +151,7 @@ export class ProductFormComponent {
     const v = this.form.getRawValue();
     this.save.emit({
       name: v.name.trim(),
+      brand: v.brand.trim(),
       barcode: v.barcode.trim(),
       categoryId: v.categoryId!,
       supplierId: v.supplierId,
@@ -196,6 +200,7 @@ export class ProductFormComponent {
     for (const v of p?.variants ?? []) this.variants.push(this.variantGroup(v), { emitEvent: false });
     this.form.reset({
       name: p?.name ?? '',
+      brand: p?.brand ?? '',
       barcode: p?.barcode ?? '',
       categoryId: p?.categoryId ?? null,
       supplierId: p?.supplierId ?? null,

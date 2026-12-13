@@ -55,6 +55,7 @@ export class ProductAdapter implements Adapter<ProductDto, Product> {
     return {
       id: dto.id,
       name: dto.name,
+      brand: dto.brand?.trim() ?? '',
       barcode: dto.barcode ?? '',
       categoryId: dto.categoryId,
       supplierId: dto.supplierId ?? null,
@@ -81,6 +82,7 @@ export class ProductRequestAdapter implements RequestAdapter<ProductInput, Produ
   toRequest(input: ProductInput): ProductRequestDto {
     return {
       name: input.name.trim(),
+      brand: input.brand.trim(),
       barcode: input.barcode.trim(),
       categoryId: input.categoryId,
       supplierId: input.supplierId,

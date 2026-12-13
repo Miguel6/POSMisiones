@@ -1,0 +1,169 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--light-gray-dark);
+  overflow: hidden;
+}
+
+// La lista se desplaza; el pie queda fijo abajo.
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--light-gray-dark);
+  font-size: 13px;
+  color: var(--dark-gray);
+
+  &:empty {
+    display: none;
+  }
+}
+
+table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 12px 14px;
+  background: var(--light-gray);
+  color: var(--dark-gray);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+td {
+  padding: 10px 14px;
+  border-top: 1px solid #eef0f3;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.check {
+  width: 36px;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--text-blue);
+  }
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+tr.flagged td {
+  background: #fffaeb;
+}
+
+tr.excluded td:not(.check) {
+  opacity: 0.4;
+}
+
+.name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sub {
+  font-size: 12px;
+  color: var(--dark-gray);
+}
+
+.flag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-amber);
+
+  &.danger {
+    color: var(--text-red);
+  }
+}
+
+.cost-old {
+  color: var(--dark-gray);
+
+  // Si el costo cambia, el actual se tacha (igual que el precio actual).
+  &.changed {
+    text-decoration: line-through;
+  }
+}
+
+.cost {
+  color: var(--dark-gray-dark);
+  font-weight: 600;
+}
+
+.same {
+  display: block;
+  font-size: 11px;
+  color: var(--dark-gray);
+}
+
+.old {
+  color: var(--dark-gray);
+  text-decoration: line-through;
+}
+
+.new {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.var {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--light-gray-dark);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dark-gray-dark);
+
+  &.up {
+    background: #e3f2d3;
+    color: var(--text-green);
+  }
+
+  &.down {
+    background: #e0ecfb;
+    color: #1f4f8a;
+  }
+
+  &.warn {
+    background: #fff1cc;
+    color: var(--text-amber);
+  }
+
+  &.danger {
+    background: #fdecee;
+    color: var(--text-red);
+  }
+}
+
+.empty {
+  padding: 40px 14px;
+  text-align: center;
+  color: var(--dark-gray);
+}

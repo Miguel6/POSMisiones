@@ -1,0 +1,85 @@
+@let s = summary();
+
+<main class="layout">
+  <section class="config" aria-label="Configurar aumento">
+    <h1>Aumento masivo</h1>
+    @if (!isOwner()) {
+      <p class="readonly" role="note">
+        <i class="pi pi-lock" aria-hidden="true"></i>
+        Solo el dueño puede cambiar precios. Podés ver cómo quedarían.
+      </p>
+    }
+    <app-bulk-price-wizard
+      [(target)]="target"
+      [(supplierId)]="supplierId"
+      [(categoryId)]="categoryId"
+      [(brand)]="brand"
+      [listedIds]="manualIds()"
+      (add)="addManual($event)"
+      [(mode)]="mode"
+      [(pctText)]="pctText"
+      [(rounding)]="rounding"
+      [pctError]="pctError()"
+      [disabled]="applying()"
+    />
+  </section>
+
+  <section class="preview" aria-label="Vista previa">
+    <div class="kpis">
+      <app-kpi-card label="Productos afectados" [value]="s.count" />
+      <app-kpi-card
+        label="Aumento real promedio"
+        [value]="(s.avgChangePct > 0 ? '+' : '') + (s.avgChangePct | number: '1.0-1' : 'es-AR') + ' %'"
+        hint="con el redondeo incluido"
+      />
+      <app-kpi-card
+        label="Para revisar"
+        [value]="s.toReview"
+        [hint]="s.toReview ? 'mirá las filas marcadas arriba de la lista' : 'nada raro'"
+        [tone]="s.toReview ? 'warning' : 'neutral'"
+      />
+    </div>
+
+    @if (notice(); as n) {
+      <div class="notice" [class]="'notice ' + n.tone" [attr.role]="n.tone === 'error' ? 'alert' : 'status'">
+        {{ n.text }}
+      </div>
+    }
+
+    <app-price-preview-table
+      [rows]="rows()"
+      [included]="includedIds()"
+      [emptyText]="emptyText()"
+      [disabled]="applying()"
+      (toggle)="toggle($event)"
+      (toggleAll)="toggleAll($event)"
+    >
+      @if (rows().length) {
+        <span class="list-count">
+          {{ rows().length }} {{ rows().length === 1 ? 'producto' : 'productos' }} en la lista
+        </span>
+        @if (target() === 'manual') {
+          <button type="button" class="link" [disabled]="applying()" (click)="clearManual()">Limpiar</button>
+        }
+      }
+    </app-price-preview-table>
+
+    <div class="actions">
+      <label class="labels" title="Próximamente (impresión de etiquetas)">
+        <input type="checkbox" disabled />
+        Imprimir etiquetas de góndola al terminar
+      </label>
+      <div class="spacer"></div>
+      <button type="button" class="btn secondary" [disabled]="applying()" (click)="reset()">Cancelar</button>
+      <button type="button" class="btn primary" [disabled]="!canApply()" (click)="apply()">
+        @if (applying()) {
+          Aplicando…
+        } @else if (!isOwner()) {
+          Solo el dueño puede aplicar
+        } @else {
+          Aplicar a {{ s.count }} {{ s.count === 1 ? 'producto' : 'productos' }}
+        }
+      </button>
+    </div>
+  </section>
+</main>

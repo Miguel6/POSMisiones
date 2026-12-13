@@ -26,6 +26,8 @@ export interface Variant {
 export interface Product {
   id: string;
   name: string;
+  /** Marca ("Arcor", "Bic"…); vacío si no aplica (servicios). Sirve para aumentos por marca. */
+  brand: string;
   barcode: string;
   categoryId: string;
   supplierId: string | null;
@@ -47,6 +49,7 @@ export interface Product {
 /** Lo que se manda al crear o editar un producto. El precio lo calcula la API. */
 export interface ProductInput {
   name: string;
+  brand: string;
   barcode: string;
   categoryId: string;
   supplierId: string | null;

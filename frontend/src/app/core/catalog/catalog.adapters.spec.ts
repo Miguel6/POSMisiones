@@ -16,6 +16,7 @@ describe('ProductAdapter', () => {
   it('completa con valores por defecto lo que la API no manda', () => {
     const p = adapter.adapt(minimal);
     expect(p).toMatchObject({
+      brand: '',
       barcode: '',
       supplierId: null,
       isService: false,
@@ -73,7 +74,7 @@ describe('CategoryAdapter', () => {
 describe('ProductRequestAdapter', () => {
   const adapter = new ProductRequestAdapter();
   const input = {
-    name: '  Cuaderno ', barcode: ' 779 ', categoryId: 'c', supplierId: null, costCents: 100, marginPct: 50,
+    name: '  Cuaderno ', brand: ' Rivadavia ', barcode: ' 779 ', categoryId: 'c', supplierId: null, costCents: 100, marginPct: 50,
     isService: false, sellBy: 'unit' as const, minStock: 3, tracksExpiration: false,
     variants: [{ id: 'v1', name: 'Rayado', stock: 12 }, { name: 'Liso' }],
   };
@@ -81,6 +82,7 @@ describe('ProductRequestAdapter', () => {
   it('limpia textos y manda las variantes sin el stock (el stock no se edita desde acá)', () => {
     expect(adapter.toRequest(input)).toMatchObject({
       name: 'Cuaderno',
+      brand: 'Rivadavia',
       barcode: '779',
       variants: [{ id: 'v1', name: 'Rayado' }, { name: 'Liso' }],
     });

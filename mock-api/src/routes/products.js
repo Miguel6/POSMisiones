@@ -128,6 +128,7 @@ function withStatus(p) {
 function pickEditable(input) {
   return {
     name: input.name.trim(),
+    brand: String(input.brand ?? '').trim(),
     barcode: (input.barcode ?? '').trim(),
     categoryId: input.categoryId,
     supplierId: input.supplierId ?? null,

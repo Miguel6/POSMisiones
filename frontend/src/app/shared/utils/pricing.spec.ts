@@ -1,4 +1,4 @@
-import { calcPriceCents, rawPriceCents, toCents } from './pricing';
+import { bulkPriceChange, calcPriceCents, rawPriceCents, roundCents, toCents } from './pricing';
 
 describe('calcPriceCents', () => {
   it('aplica el margen sobre el costo', () => {
@@ -41,5 +41,51 @@ describe('toCents', () => {
     expect(toCents(0.1 + 0.2)).toBe(30);
     expect(toCents(4600)).toBe(460_000);
     expect(toCents(null)).toBe(0);
+  });
+});
+
+describe('roundCents', () => {
+  it('sin redondeo deja el centavo', () => {
+    expect(roundCents(123_456, 0)).toBe(123_456);
+  });
+});
+
+describe('bulkPriceChange', () => {
+  // Valores del mockup "Aumento masivo": +8 % al costo, redondeo a $ 50.
+  it('sube el costo y recalcula el precio con el margen', () => {
+    const alfajor = { costCents: 70_000, marginPct: 57, priceCents: 110_000 };
+    expect(bulkPriceChange(alfajor, { mode: 'cost', pct: 8, roundTo: 50 })).toEqual({
+      costCents: 75_600, marginPct: 57, priceCents: 120_000,
+    });
+  });
+
+  it('el redondeo puede dejar el precio igual (para revisar)', () => {
+    const sugus = { costCents: 3_000, marginPct: 60, priceCents: 5_000 };
+    expect(bulkPriceChange(sugus, { mode: 'cost', pct: 8, roundTo: 50 }).priceCents).toBe(5_000);
+  });
+
+  it('solo el precio: el costo queda igual y el margen sube', () => {
+    const coca = { costCents: 153_000, marginPct: 50, priceCents: 230_000 };
+    expect(bulkPriceChange(coca, { mode: 'price', pct: 10, roundTo: 100 })).toEqual({
+      costCents: 153_000, marginPct: 63.4, priceCents: 250_000,
+    });
+  });
+
+  it('0 % no cambia nada, aunque el precio guardado no coincida con la cuenta desde el costo', () => {
+    // $ 1.530 × 1,5 = $ 2.295, pero el precio está guardado redondeado a $ 2.300
+    const coca = { costCents: 153_000, marginPct: 50, priceCents: 230_000 };
+    for (const mode of ['cost', 'price'] as const) {
+      expect(bulkPriceChange(coca, { mode, pct: 0, roundTo: 0 })).toEqual(coca);
+    }
+  });
+
+  it('acepta bajas de precio', () => {
+    const p = { costCents: 100_000, marginPct: 50, priceCents: 150_000 };
+    expect(bulkPriceChange(p, { mode: 'cost', pct: -10, roundTo: 10 }).priceCents).toBe(135_000);
+  });
+
+  it('una baja fuerte del precio puede dejar margen negativo', () => {
+    const p = { costCents: 100_000, marginPct: 20, priceCents: 120_000 };
+    expect(bulkPriceChange(p, { mode: 'price', pct: -30, roundTo: 10 }).marginPct).toBeLessThan(0);
   });
 });
